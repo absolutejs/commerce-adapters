@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/machines-bridge",
-  "version": "0.2.0-beta.0",
+  "version": "0.2.0-beta.1",
   "description": "Shop-LAN bridge agent for @absolutejs/commerce-machines: holds one live socket to your app, delivers pushed print/embroidery jobs to a hot folder, a printer port (TCP 9100), an IPP printer or the OS print queue, and pushes machine run telemetry back (production reports, Zebra alerts, SNMP traps, RIP webhooks). No polling, no arbitrary command execution.",
   "repository": {
     "type": "git",
@@ -12,10 +12,12 @@
     "url": "https://github.com/absolutejs/commerce-adapters/issues"
   },
   "files": [
-    "dist",
+    "CHANGELOG.md",
+    "LICENSE",
     "README.md",
-    "install.md",
-    "LICENSE"
+    "changelog.json",
+    "dist",
+    "install.md"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -40,15 +42,17 @@
     "release": "bun run check:package && npm publish --access public --tag beta",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "check:package": "bun run format && bun run typecheck && bun run test && bun run build"
+    "check:package": "bun run format && bun run typecheck && bun run test && bun run build && absolute-changelog check",
+    "prepublishOnly": "bun run check:package"
   },
   "dependencies": {
-    "@absolutejs/commerce-machines": "0.3.0-beta.0",
-    "@absolutejs/sync": "^2.30.0"
+    "@absolutejs/commerce-machines": "0.3.0-beta.3",
+    "@absolutejs/sync": "^4.0.0"
   },
   "devDependencies": {
     "@types/bun": "1.3.14",
     "prettier": "3.9.6",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@absolutejs/changelog": "^0.10.0"
   }
 }

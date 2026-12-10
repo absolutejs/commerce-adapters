@@ -1,0 +1,20 @@
+{
+	"contract": 1,
+	"name": "@absolutejs/machines-bridge",
+	"releases": [
+		{
+			"changes": [
+				{
+					"kind": "fixed",
+					"summary": "Depends on @absolutejs/commerce-machines 0.3.0-beta.3 instead of 0.3.0-beta.0, so it shares the app's copy; beta.1 through beta.3 only added exports and moved the manifest to typebox 1.x"
+				},
+				{
+					"kind": "fixed",
+					"summary": "Depends on @absolutejs/sync ^4.0.0 instead of ^2.30.0, so an app on sync 4 installs one copy; the bridge uses only sync's client, which no sync 3.x or 4.0 breaking change touched"
+				}
+			],
+			"date": "2026-12-10",
+			"version": "0.2.0-beta.1"
+		}
+	]
+}
