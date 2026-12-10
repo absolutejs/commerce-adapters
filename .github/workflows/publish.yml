@@ -126,8 +126,19 @@ jobs:
         working-directory: out
         run: |
           npm --version
+          # One package npm refuses (e.g. no trusted publisher configured for it)
+          # must not keep the others in the plan from publishing; the job still
+          # fails and names every refused package.
+          failed=""
           while IFS="$(printf '\t')" read -r file name version tag; do
             echo "::group::$name@$version"
-            npm publish --ignore-scripts --access public --tag "$tag" "./$file"
+            if ! npm publish --ignore-scripts --access public --tag "$tag" "./$file"; then
+              echo "::error::npm refused $name@$version"
+              failed="$failed $name@$version"
+            fi
             echo "::endgroup::"
           done < plan.tsv
+          if [ -n "$failed" ]; then
+            echo "Not published:$failed"
+            exit 1
+          fi
