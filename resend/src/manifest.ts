@@ -1,6 +1,6 @@
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
 import type { EmailProvider } from "@absolutejs/commerce";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import type { ResendConfig } from "./index";
 
 /* apiKey is secret material (env at wiring time), `from` is the one

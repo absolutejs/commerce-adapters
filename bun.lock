@@ -47,88 +47,93 @@
       "name": "@absolutejs/commerce-easypost",
       "version": "0.19.19-beta.3",
       "dependencies": {
-        "@absolutejs/manifest": "0.9.0",
+        "@absolutejs/manifest": "^0.10.0",
         "@easypost/api": "8.9.0",
-        "@sinclair/typebox": "0.34.52",
+        "typebox": "^1.4.8",
       },
       "devDependencies": {
-        "@absolutejs/commerce": "0.40.1-beta.5",
+        "@absolutejs/changelog": "^0.10.0",
+        "@absolutejs/commerce": "0.40.1-beta.64",
         "@types/bun": "1.3.14",
         "prettier": "3.9.6",
         "typescript": "5.9.3",
       },
       "peerDependencies": {
-        "@absolutejs/commerce": ">=0.40.1-beta.1 <0.41",
+        "@absolutejs/commerce": ">=0.40.1-beta.64 <0.41.0",
       },
     },
     "machines": {
       "name": "@absolutejs/commerce-machines",
       "version": "0.3.0-beta.2",
       "dependencies": {
-        "@absolutejs/manifest": "0.9.0",
-        "@sinclair/typebox": "0.34.52",
+        "@absolutejs/manifest": "^0.10.0",
+        "typebox": "^1.4.8",
       },
       "devDependencies": {
-        "@absolutejs/commerce": "0.40.1-beta.5",
+        "@absolutejs/changelog": "^0.10.0",
+        "@absolutejs/commerce": "0.40.1-beta.64",
         "@types/bun": "1.3.14",
         "prettier": "3.9.6",
         "typescript": "5.9.3",
       },
       "peerDependencies": {
-        "@absolutejs/commerce": ">=0.40.1-beta.1 <0.41",
+        "@absolutejs/commerce": ">=0.40.1-beta.64 <0.41.0",
       },
     },
     "resend": {
       "name": "@absolutejs/commerce-resend",
       "version": "0.19.19-beta.4",
       "dependencies": {
-        "@absolutejs/manifest": "0.9.0",
-        "@sinclair/typebox": "0.34.52",
+        "@absolutejs/manifest": "^0.10.0",
         "resend": "6.18.0",
+        "typebox": "^1.4.8",
       },
       "devDependencies": {
-        "@absolutejs/commerce": "0.40.1-beta.5",
+        "@absolutejs/changelog": "^0.10.0",
+        "@absolutejs/commerce": "0.40.1-beta.64",
         "@types/bun": "1.3.14",
         "prettier": "3.9.6",
         "typescript": "5.9.3",
       },
       "peerDependencies": {
-        "@absolutejs/commerce": ">=0.40.1-beta.1 <0.41",
+        "@absolutejs/commerce": ">=0.40.1-beta.64 <0.41.0",
       },
     },
     "square": {
       "name": "@absolutejs/commerce-square",
       "version": "0.1.0-beta.1",
       "dependencies": {
-        "@absolutejs/manifest": "0.9.0",
-        "@sinclair/typebox": "0.34.52",
+        "@absolutejs/manifest": "^0.10.0",
+        "typebox": "^1.4.8",
       },
       "devDependencies": {
-        "@absolutejs/commerce": "0.40.1-beta.47",
+        "@absolutejs/changelog": "^0.10.0",
+        "@absolutejs/commerce": "0.40.1-beta.64",
         "@types/bun": "1.3.14",
         "prettier": "3.9.6",
         "typescript": "5.9.3",
       },
       "peerDependencies": {
-        "@absolutejs/commerce": ">=0.40.1-beta.47 <0.41",
+        "@absolutejs/commerce": ">=0.40.1-beta.64 <0.41.0",
       },
     },
     "stripe": {
       "name": "@absolutejs/commerce-stripe",
       "version": "0.25.1-beta.14",
       "dependencies": {
-        "@absolutejs/manifest": "0.9.0",
-        "@sinclair/typebox": "0.34.52",
+        "@absolutejs/manifest": "^0.10.0",
+        "typebox": "^1.4.8",
       },
       "devDependencies": {
-        "@absolutejs/commerce": "0.40.1-beta.61",
+        "@absolutejs/changelog": "^0.10.0",
+        "@absolutejs/commerce": "0.40.1-beta.64",
         "@types/bun": "1.3.14",
         "prettier": "3.9.6",
         "stripe": "22.3.2",
         "typescript": "5.9.3",
       },
       "peerDependencies": {
-        "@absolutejs/commerce": ">=0.40.1-beta.1 <0.41",
+        "@absolutejs/commerce": ">=0.40.1-beta.64 <0.41.0",
         "stripe": "^22.0.0",
       },
     },
@@ -139,6 +144,8 @@
     "@absolutejs/agent-runtime": ["@absolutejs/agent-runtime@0.2.1", "", { "dependencies": { "@absolutejs/manifest": "^0.3.0", "@sinclair/typebox": "^0.34.0" } }, "sha512-t8Ka2t8Kff/vQK+gfevw96ydCAvmYNOur3yIte1L1H+4aaA8td9pjwgGFhss4XbOjqIIg8HNWk6YjbTb9NARZA=="],
 
     "@absolutejs/auth": ["@absolutejs/auth@0.74.0", "", { "dependencies": { "@absolutejs/linked-providers": "0.0.6", "@absolutejs/manifest": "^0.10.0", "@neondatabase/serverless": "1.0.0", "@opentelemetry/api": "1.9.1", "@simplewebauthn/browser": "13.3.0", "citra": "0.29.13", "typebox": "^1.3.16" }, "peerDependencies": { "@node-saml/node-saml": ">=5.1.0 <6", "@simplewebauthn/server": ">=13.3.2 <14", "drizzle-orm": ">=1.0.0-rc.4 <2", "elysia": "^2.0.0-beta.6", "react": ">=18 <20", "solid-js": ">=1.9.14 <2", "svelte": ">=5.56.7 <6", "vue": ">=3.5.40 <4" }, "optionalPeers": ["@node-saml/node-saml", "@simplewebauthn/server", "react", "solid-js", "svelte", "vue"], "bin": { "absolute-auth": "dist/cli/migrate.js" } }, "sha512-ZghJ5ajJTJLtfiFPhtFYHPl1XIUIyxmBDQHQq+Gw+Nmh3XAZp5YnoFrTDGUh+WknsWfpsoUAs/xmlkLJx+N9wQ=="],
+
+    "@absolutejs/changelog": ["@absolutejs/changelog@0.10.0", "", { "dependencies": { "typescript": "^5.8.3" }, "bin": { "absolute-changelog": "dist/cli.js" } }, "sha512-B0IVqK1tMRAtshuj1dhAPOsiMfnq1ZuCoUNKVv2SxWMBCp2ce4PkkQUyQb1++G1Q7niyurzHGGT+UfuP+EQ0kA=="],
 
     "@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.55", "", { "dependencies": { "@absolutejs/handoff": "0.1.0", "@absolutejs/manifest": "0.7.2", "@sinclair/typebox": "0.34.52", "fflate": "0.8.3" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-gGlvTtMFPnD5aSSSW0eet/RzGgfZsZDH/z7OjkOG/L+P1OQnKY6QNxiAtSBkC83OIZOJFozpY/NfL0Z+pG/mmw=="],
 
@@ -442,7 +449,7 @@
 
     "tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
 
-    "typebox": ["typebox@1.3.16", "", {}, "sha512-Jac8dgnin+g2p1w1v9sk92Wvp49ZqsmSgNhrXDK+RqrovsjiORMZvYZ8t8id9b9XQp6LMfaAwnIRSHGsM+3FMw=="],
+    "typebox": ["typebox@1.4.8", "", {}, "sha512-f+JRzrqPeTFAPWt7V8GA5T42MZHOIpjLVAqZYo/wQ4Wze/hjd3xz4Vul2ps53Bky1Ko+fees1Pe7CWH121Rhaw=="],
 
     "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
@@ -468,21 +475,35 @@
 
     "zustand": ["zustand@5.0.14", "", { "peerDependencies": { "@types/react": ">=18.0.0", "immer": ">=9.0.6", "react": ">=18.0.0", "use-sync-external-store": ">=1.2.0" }, "optionalPeers": ["@types/react", "immer", "react", "use-sync-external-store"] }, "sha512-/8tAspM5LMPr28b3fwLYrtdj77ECpfZviaP75CMTnwO8ISyaE4GDIG/9rDDYq/cH9D2Xw2A2RXglLInmVBQB/g=="],
 
+    "@absolutejs/absolute/typebox": ["typebox@1.3.16", "", {}, "sha512-Jac8dgnin+g2p1w1v9sk92Wvp49ZqsmSgNhrXDK+RqrovsjiORMZvYZ8t8id9b9XQp6LMfaAwnIRSHGsM+3FMw=="],
+
     "@absolutejs/agent-runtime/@absolutejs/manifest": ["@absolutejs/manifest@0.3.0", "", { "peerDependencies": { "@sinclair/typebox": "^0.34.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-+Cvs21dhiK4Xdo+cU3W5hhU81yF5fHA2uu/NKlYnBomXTgKN+bPfYxVkRJJhRwVJnH68UPCpWli7UxOYpaQ4/g=="],
 
     "@absolutejs/auth/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
+    "@absolutejs/auth/typebox": ["typebox@1.3.16", "", {}, "sha512-Jac8dgnin+g2p1w1v9sk92Wvp49ZqsmSgNhrXDK+RqrovsjiORMZvYZ8t8id9b9XQp6LMfaAwnIRSHGsM+3FMw=="],
+
     "@absolutejs/commerce/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
 
-    "@absolutejs/commerce-easypost/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.5", "", { "dependencies": { "@absolutejs/manifest": "0.7.2", "@sinclair/typebox": "0.34.52", "fflate": "0.8.3" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-Le10xAI9PR6P+K5mCk0xkLiJN66wOx5T85Pi230albrgMclMl4EOndp0qdvbiK6TYzRCiLpru3F5IPuQt5MDkg=="],
+    "@absolutejs/commerce-easypost/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.64", "", { "dependencies": { "@absolutejs/handoff": "^0.1.2", "@absolutejs/manifest": "^0.10.0", "fflate": "0.8.3", "typebox": "^1.4.8" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-qoJKXOcrLf1+SUihX+UzAryN5buN9OSjy4EzVxmVWr7j4BnzWHJGVqh7ZDscbeKdyf64nmlz3HW5lRf2kwN5OQ=="],
 
-    "@absolutejs/commerce-machines/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.5", "", { "dependencies": { "@absolutejs/manifest": "0.7.2", "@sinclair/typebox": "0.34.52", "fflate": "0.8.3" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-Le10xAI9PR6P+K5mCk0xkLiJN66wOx5T85Pi230albrgMclMl4EOndp0qdvbiK6TYzRCiLpru3F5IPuQt5MDkg=="],
+    "@absolutejs/commerce-easypost/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
-    "@absolutejs/commerce-resend/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.5", "", { "dependencies": { "@absolutejs/manifest": "0.7.2", "@sinclair/typebox": "0.34.52", "fflate": "0.8.3" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-Le10xAI9PR6P+K5mCk0xkLiJN66wOx5T85Pi230albrgMclMl4EOndp0qdvbiK6TYzRCiLpru3F5IPuQt5MDkg=="],
+    "@absolutejs/commerce-machines/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.64", "", { "dependencies": { "@absolutejs/handoff": "^0.1.2", "@absolutejs/manifest": "^0.10.0", "fflate": "0.8.3", "typebox": "^1.4.8" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-qoJKXOcrLf1+SUihX+UzAryN5buN9OSjy4EzVxmVWr7j4BnzWHJGVqh7ZDscbeKdyf64nmlz3HW5lRf2kwN5OQ=="],
 
-    "@absolutejs/commerce-square/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.47", "", { "dependencies": { "@absolutejs/handoff": "0.1.0", "@absolutejs/manifest": "0.7.2", "@sinclair/typebox": "0.34.52", "fflate": "0.8.3" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-M705OoYZfwQYooRK5NTY70x/yUdgu2PYDAlhf3N1LrQih1vO4pf7RFVf9Z8G5VRXEmyVt/RK8yK8/VN0rVKkhw=="],
+    "@absolutejs/commerce-machines/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
-    "@absolutejs/commerce-stripe/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.61", "", { "dependencies": { "@absolutejs/handoff": "0.1.0", "@absolutejs/manifest": "0.7.2", "@sinclair/typebox": "0.34.52", "fflate": "0.8.3" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-VnB6n57ic1hywEA89RK5IRfZk9xSdqv8KqwuXzUE4OUKjdWfiEjFPlyaeFcflJF+buo/aJq6STqht53Dlr9CGQ=="],
+    "@absolutejs/commerce-resend/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.64", "", { "dependencies": { "@absolutejs/handoff": "^0.1.2", "@absolutejs/manifest": "^0.10.0", "fflate": "0.8.3", "typebox": "^1.4.8" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-qoJKXOcrLf1+SUihX+UzAryN5buN9OSjy4EzVxmVWr7j4BnzWHJGVqh7ZDscbeKdyf64nmlz3HW5lRf2kwN5OQ=="],
+
+    "@absolutejs/commerce-resend/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
+
+    "@absolutejs/commerce-square/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.64", "", { "dependencies": { "@absolutejs/handoff": "^0.1.2", "@absolutejs/manifest": "^0.10.0", "fflate": "0.8.3", "typebox": "^1.4.8" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-qoJKXOcrLf1+SUihX+UzAryN5buN9OSjy4EzVxmVWr7j4BnzWHJGVqh7ZDscbeKdyf64nmlz3HW5lRf2kwN5OQ=="],
+
+    "@absolutejs/commerce-square/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
+
+    "@absolutejs/commerce-stripe/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.64", "", { "dependencies": { "@absolutejs/handoff": "^0.1.2", "@absolutejs/manifest": "^0.10.0", "fflate": "0.8.3", "typebox": "^1.4.8" }, "peerDependencies": { "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.4 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-qoJKXOcrLf1+SUihX+UzAryN5buN9OSjy4EzVxmVWr7j4BnzWHJGVqh7ZDscbeKdyf64nmlz3HW5lRf2kwN5OQ=="],
+
+    "@absolutejs/commerce-stripe/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
     "@absolutejs/execution/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
 
@@ -508,15 +529,15 @@
 
     "elysia/exact-mirror": ["exact-mirror@0.2.7", "", { "peerDependencies": { "@sinclair/typebox": "^0.34.15" }, "optionalPeers": ["@sinclair/typebox"] }, "sha512-+MeEmDcLA4o/vjK2zujgk+1VTxPR4hdp23qLqkWfStbECtAq9gmsvQa3LW6z/0GXZyHJobrCnmy1cdeE7BjsYg=="],
 
-    "@absolutejs/commerce-easypost/@absolutejs/commerce/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
+    "@absolutejs/commerce-easypost/@absolutejs/commerce/@absolutejs/handoff": ["@absolutejs/handoff@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-Gp6/JAqKQbKESDm/3QLDh9t7QPbllz7u/vgmXrIR3WrPFAlAGOyjOwFLtRlR2xpFiqYv9tODi1NcJENsFoWK1Q=="],
 
-    "@absolutejs/commerce-machines/@absolutejs/commerce/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
+    "@absolutejs/commerce-machines/@absolutejs/commerce/@absolutejs/handoff": ["@absolutejs/handoff@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-Gp6/JAqKQbKESDm/3QLDh9t7QPbllz7u/vgmXrIR3WrPFAlAGOyjOwFLtRlR2xpFiqYv9tODi1NcJENsFoWK1Q=="],
 
-    "@absolutejs/commerce-resend/@absolutejs/commerce/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
+    "@absolutejs/commerce-resend/@absolutejs/commerce/@absolutejs/handoff": ["@absolutejs/handoff@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-Gp6/JAqKQbKESDm/3QLDh9t7QPbllz7u/vgmXrIR3WrPFAlAGOyjOwFLtRlR2xpFiqYv9tODi1NcJENsFoWK1Q=="],
 
-    "@absolutejs/commerce-square/@absolutejs/commerce/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
+    "@absolutejs/commerce-square/@absolutejs/commerce/@absolutejs/handoff": ["@absolutejs/handoff@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-Gp6/JAqKQbKESDm/3QLDh9t7QPbllz7u/vgmXrIR3WrPFAlAGOyjOwFLtRlR2xpFiqYv9tODi1NcJENsFoWK1Q=="],
 
-    "@absolutejs/commerce-stripe/@absolutejs/commerce/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
+    "@absolutejs/commerce-stripe/@absolutejs/commerce/@absolutejs/handoff": ["@absolutejs/handoff@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-Gp6/JAqKQbKESDm/3QLDh9t7QPbllz7u/vgmXrIR3WrPFAlAGOyjOwFLtRlR2xpFiqYv9tODi1NcJENsFoWK1Q=="],
 
     "@neondatabase/serverless/@types/node/undici-types": ["undici-types@6.21.0", "", {}, "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ=="],
   }

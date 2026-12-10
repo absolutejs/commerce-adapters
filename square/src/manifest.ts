@@ -1,6 +1,6 @@
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
 import type { TerminalProvider } from "@absolutejs/commerce";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import type { SquareConfig } from "./index";
 
 /* The access token and the webhook signature key are secret material supplied

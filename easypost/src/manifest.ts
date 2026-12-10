@@ -4,7 +4,7 @@ import {
   toolFactory,
 } from "@absolutejs/manifest";
 import type { ShippingProvider } from "@absolutejs/commerce";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import type { EasyPostConfig } from "./index";
 
 const tool = toolFactory<ShippingProvider>();

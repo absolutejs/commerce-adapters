@@ -4,7 +4,7 @@ import {
   toolFactory,
 } from "@absolutejs/manifest";
 import type { PaymentProvider } from "@absolutejs/commerce";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import type { StripeConfig } from "./index";
 
 const tool = toolFactory<PaymentProvider>();
