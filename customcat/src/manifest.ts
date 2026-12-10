@@ -1,6 +1,6 @@
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
 import type { FulfillmentProvider } from "@absolutejs/commerce";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import type { CustomCatCatalogConfig } from "./catalog";
 import type { CustomCatConfig } from "./index";
 

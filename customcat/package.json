@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-customcat",
-  "version": "0.6.20-beta.6",
+  "version": "0.6.20-beta.7",
   "description": "CustomCat print-on-demand fulfillment adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -12,9 +12,11 @@
     "url": "https://github.com/absolutejs/commerce-adapters/issues"
   },
   "files": [
-    "dist",
+    "CHANGELOG.md",
+    "LICENSE",
     "README.md",
-    "LICENSE"
+    "changelog.json",
+    "dist"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -33,25 +35,27 @@
   "license": "Apache-2.0",
   "author": "Alex Kahn",
   "scripts": {
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/manifest.ts --root ./src --outdir dist --target bun --external @absolutejs/commerce --external '@absolutejs/commerce/*' --external @absolutejs/execution --external '@absolutejs/execution/*' --external @absolutejs/manifest --external @sinclair/typebox && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/manifest.ts --root ./src --outdir dist --target bun --external @absolutejs/commerce --external '@absolutejs/commerce/*' --external @absolutejs/execution --external '@absolutejs/execution/*' --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit",
     "format": "prettier --write \"./**/*.{js,ts,json,md}\"",
     "release": "bun run check:package && npm publish --access public --tag beta",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "verify-package": "absolute-manifest verify-package",
-    "check:package": "bun run format && bun run typecheck && bun run test && bun run verify-package && bun run build"
+    "check:package": "bun run format && bun run typecheck && bun run test && bun run verify-package && bun run build && absolute-changelog check",
+    "prepublishOnly": "bun run check:package"
   },
   "dependencies": {
-    "@absolutejs/manifest": "0.9.0",
-    "@sinclair/typebox": "0.34.52"
+    "@absolutejs/manifest": "^0.10.0",
+    "typebox": "^1.4.8"
   },
   "peerDependencies": {
-    "@absolutejs/commerce": ">=0.40.1-beta.55 <0.41",
-    "@absolutejs/execution": ">=0.14.6 <0.15"
+    "@absolutejs/commerce": ">=0.40.1-beta.64 <0.41.0",
+    "@absolutejs/execution": ">=0.14.6 <0.15.0"
   },
   "devDependencies": {
-    "@absolutejs/commerce": "0.40.1-beta.55",
-    "@absolutejs/execution": "0.14.6",
+    "@absolutejs/changelog": "^0.10.0",
+    "@absolutejs/commerce": "0.40.1-beta.64",
+    "@absolutejs/execution": "0.14.15",
     "@types/bun": "1.3.14",
     "prettier": "3.9.6",
     "typescript": "5.9.3"
