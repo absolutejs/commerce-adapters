@@ -18,7 +18,9 @@ import type {
 } from "@absolutejs/commerce";
 
 export type SquareConfig = {
-  accessToken: string;
+  /** A token, or a getter that returns one — pass `refreshingAccessToken(...)`
+   *  from `./oauth` to run on a seller's OAuth refresh token. */
+  accessToken: string | (() => string | Promise<string>);
   /** "production" talks to connect.squareup.com, "sandbox" to the sandbox. */
   environment?: "production" | "sandbox";
   /** Signature key from the webhook subscription; without it webhooks are
@@ -136,10 +138,14 @@ export const createSquareTerminal = (
     path: string,
     init?: { body?: unknown; method?: string },
   ): Promise<T> => {
+    const token =
+      typeof config.accessToken === "function"
+        ? await config.accessToken()
+        : config.accessToken;
     const response = await call(`${host}${path}`, {
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),
       headers: {
-        Authorization: `Bearer ${config.accessToken}`,
+        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         "Square-Version": apiVersion,
       },
@@ -292,3 +298,17 @@ const timingSafeEqual = (left: string, right: string) => {
 
   return same === 0;
 };
+
+export {
+  createSquareOAuth,
+  newOAuthState,
+  refreshingAccessToken,
+  SQUARE_SCOPES,
+} from "./oauth";
+export type {
+  SquareLocation,
+  SquareOAuth,
+  SquareOAuthConfig,
+  SquareScope,
+  SquareTokens,
+} from "./oauth";

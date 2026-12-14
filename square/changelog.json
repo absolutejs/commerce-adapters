@@ -5,6 +5,35 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "createSquareTerminal's accessToken also takes a getter, called before each request, so the terminal can run on a refreshing OAuth token",
+					"symbols": [
+						"SquareConfig",
+						"createSquareTerminal"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Square OAuth for a seller's shop: createSquareOAuth builds the Connect link, swaps the code for tokens, refreshes, revokes and lists locations; refreshingAccessToken mints access tokens in memory from a code-flow refresh token",
+					"symbols": [
+						"createSquareOAuth",
+						"newOAuthState",
+						"refreshingAccessToken",
+						"SQUARE_SCOPES",
+						"SquareOAuth",
+						"SquareOAuthConfig",
+						"SquareTokens",
+						"SquareLocation",
+						"SquareScope"
+					]
+				}
+			],
+			"date": "2026-12-14",
+			"version": "0.1.0-beta.3"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Builds its manifest with typebox 1.x, which @absolutejs/manifest 0.10 requires; with @sinclair/typebox, its settings schemas were not recognised and setting defaults were skipped",
 					"symbols": [

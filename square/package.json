@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-square",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "description": "Square Terminal adapter for @absolutejs/commerce — take a card at the counter on the shop's own hardware",
   "repository": {
     "type": "git",

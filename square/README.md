@@ -41,6 +41,48 @@ const { checkout: done } = await terminal.verifyWebhook(body, signature);
 Pairing a Terminal happens on the device itself. The access token needs
 `PAYMENTS_WRITE` and `DEVICE_CREDENTIAL_MANAGEMENT`.
 
+## Connecting a seller's own Square account (OAuth)
+
+Square tells platforms not to ask a seller for a personal access token. Have
+them press Connect instead:
+
+```ts
+import {
+  createSquareOAuth,
+  createSquareTerminal,
+  newOAuthState,
+  refreshingAccessToken,
+  SQUARE_SCOPES,
+} from "@absolutejs/commerce-square";
+
+const oauth = createSquareOAuth({
+  applicationId: process.env.SQUARE_APPLICATION_ID!,
+  applicationSecret: process.env.SQUARE_APPLICATION_SECRET!,
+});
+
+// 1. Send the seller to Square (keep `state` in a cookie and check it on return).
+const url = oauth.authorizeUrl({
+  redirectUri: "https://yourshop.com/api/square/oauth/callback",
+  scopes: [...SQUARE_SCOPES.terminal, ...SQUARE_SCOPES.merchant],
+  state: newOAuthState(),
+});
+
+// 2. On the way back, swap the code. The refresh token is the one to keep.
+const { refreshToken, merchantId } = await oauth.exchangeCode({
+  code,
+  redirectUri,
+});
+
+// 3. Run the terminal on it. Access tokens are minted in memory and renewed
+//    every six days; the code-flow refresh token itself never rotates.
+const terminal = createSquareTerminal({
+  accessToken: refreshingAccessToken({ oauth, refreshToken }),
+});
+```
+
+`oauth.locations(accessToken)` lists the seller's locations, and
+`oauth.revoke({ merchantId })` disconnects them.
+
 ## License
 
 Apache-2.0
