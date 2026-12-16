@@ -1,0 +1,33 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/commerce-stores",
+    "category": "commerce",
+    "tagline": "Configure store policies, themes, releases and media previews",
+    "description": "Reusable store policies, themes, releases, earnings and exact-media previews for AbsoluteJS commerce",
+    "docsUrl": "https://github.com/absolutejs/commerce-adapters/tree/main/stores"
+  },
+  "discovery": {
+    "intents": [
+      "configure store policies, themes, releases and media previews"
+    ],
+    "keywords": ["commerce", "stores"]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Import @absolutejs/commerce-stores in application code."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "@absolutejs/commerce",
+        "range": ">=0.40.1-beta.53 <0.41"
+      }
+    ]
+  }
+}

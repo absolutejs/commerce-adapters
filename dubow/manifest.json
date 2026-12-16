@@ -1,0 +1,33 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/commerce-dubow",
+    "category": "commerce",
+    "tagline": "Sync Dubow catalogs, price designs and submit fulfillment orders",
+    "description": "Dubow design, catalog, pricing, and fulfillment integration for AbsoluteJS commerce",
+    "docsUrl": "https://github.com/absolutejs/commerce-adapters/tree/main/dubow"
+  },
+  "discovery": {
+    "intents": [
+      "sync Dubow catalogs, price designs and submit fulfillment orders"
+    ],
+    "keywords": ["commerce", "dubow"]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Import @absolutejs/commerce-dubow in application code."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "@absolutejs/commerce",
+        "range": ">=0.40.1-beta.47 <1"
+      }
+    ]
+  }
+}

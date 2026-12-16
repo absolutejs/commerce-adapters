@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-wishes",
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.2",
   "description": "Tokenized Wishes/NMI payments, refunds and verified reconciliation for AbsoluteJS commerce",
   "type": "module",
   "main": "./dist/index.js",
@@ -9,12 +9,21 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./manifest": {
+      "types": "./manifest.d.mts",
+      "import": "./manifest.mjs",
+      "default": "./manifest.mjs"
+    },
+    "./manifest.json": "./manifest.json"
   },
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "manifest.json",
+    "manifest.mjs",
+    "manifest.d.mts"
   ],
   "license": "Apache-2.0",
   "author": "Alex Kahn",
@@ -37,5 +46,8 @@
     "build": "bun build src/index.ts --outdir dist --target bun --external @absolutejs/commerce && tsc --emitDeclarationOnly",
     "check:package": "bun run typecheck && bun run test && bun run build",
     "prepublishOnly": "bun run check:package"
+  },
+  "absolutejs": {
+    "manifestContract": 2
   }
 }

@@ -1,0 +1,23 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/commerce-programs",
+    "category": "commerce",
+    "tagline": "Model product kits and employer-funded store credit",
+    "description": "Commerce kit and employer-funded store-credit contracts for AbsoluteJS storefronts",
+    "docsUrl": "https://github.com/absolutejs/commerce-adapters/tree/main/programs"
+  },
+  "discovery": {
+    "intents": ["model product kits and employer-funded store credit"],
+    "keywords": ["commerce", "programs"]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Import @absolutejs/commerce-programs in application code."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": []
+}
