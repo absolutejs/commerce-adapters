@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-stripe",
-  "version": "0.25.1-beta.15",
+  "version": "0.25.1-beta.16",
   "description": "Stripe payment + checkout adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -61,6 +61,22 @@
     "typescript": "5.9.3"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "self": [
+        {
+          "path": ".",
+          "name": "createStripePayment",
+          "strings": [
+            "secretKey",
+            "webhookSecret"
+          ],
+          "alternativeLists": {
+            "webhookSecret": "webhookSecrets"
+          }
+        }
+      ]
+    }
   }
 }

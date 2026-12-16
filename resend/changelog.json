@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Expose direct provider configuration to Doctor without executing application code."
+				}
+			],
+			"date": "2026-12-16",
+			"version": "0.19.19-beta.6"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Builds its manifest with typebox 1.x, which @absolutejs/manifest 0.10 requires; with @sinclair/typebox, its settings schemas were not recognised and setting defaults were skipped",
 					"symbols": [

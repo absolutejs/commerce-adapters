@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-resend",
-  "version": "0.19.19-beta.5",
+  "version": "0.19.19-beta.6",
   "description": "Resend transactional-email adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -61,6 +61,19 @@
     "typescript": "5.9.3"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "self": [
+        {
+          "path": ".",
+          "name": "createResendEmailProvider",
+          "strings": [
+            "apiKey",
+            "from"
+          ]
+        }
+      ]
+    }
   }
 }

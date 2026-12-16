@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-easypost",
-  "version": "0.19.19-beta.4",
+  "version": "0.19.19-beta.5",
   "description": "EasyPost shipping adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -60,6 +60,18 @@
     "typescript": "5.9.3"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "self": [
+        {
+          "path": ".",
+          "name": "createEasyPostProvider",
+          "strings": [
+            "apiKey"
+          ]
+        }
+      ]
+    }
   }
 }
