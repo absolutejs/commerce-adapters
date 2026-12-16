@@ -1,0 +1,23 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/machines-bridge",
+    "category": "commerce",
+    "tagline": "Connect shop floor machines to a commerce application",
+    "description": "Shop-LAN bridge agent for @absolutejs/commerce-machines: holds one live socket to your app, delivers pushed print/embroidery jobs to a hot folder, a printer port (TCP 9100), an IPP printer or the OS print queue, and pushes machine run telemetry back (production reports, Zebra alerts, SNMP traps, RIP webhooks). No polling, no arbitrary command execution.",
+    "docsUrl": "https://github.com/absolutejs/commerce-adapters/tree/main/bridge"
+  },
+  "discovery": {
+    "intents": ["connect shop floor machines to a commerce application"],
+    "keywords": ["commerce", "machines", "bridge"]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Run the absolutejs-machines-bridge command from the project directory. Import @absolutejs/machines-bridge in application code."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": []
+}

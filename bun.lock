@@ -10,7 +10,7 @@
     },
     "bridge": {
       "name": "@absolutejs/machines-bridge",
-      "version": "0.2.0-beta.1",
+      "version": "0.2.0-beta.2",
       "bin": {
         "absolutejs-machines-bridge": "./dist/cli.js",
       },

@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Expose a contract 2 package manifest for discovery by developers, agent catalogs and Doctor."
+				}
+			],
+			"date": "2026-12-16",
+			"version": "0.2.0-beta.2"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Depends on @absolutejs/commerce-machines 0.3.0-beta.3 instead of 0.3.0-beta.0, so it shares the app's copy; beta.1 through beta.3 only added exports and moved the manifest to typebox 1.x"
 				},

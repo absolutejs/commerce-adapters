@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/machines-bridge",
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.2",
   "description": "Shop-LAN bridge agent for @absolutejs/commerce-machines: holds one live socket to your app, delivers pushed print/embroidery jobs to a hot folder, a printer port (TCP 9100), an IPP printer or the OS print queue, and pushes machine run telemetry back (production reports, Zebra alerts, SNMP traps, RIP webhooks). No polling, no arbitrary command execution.",
   "repository": {
     "type": "git",
@@ -17,7 +17,10 @@
     "README.md",
     "changelog.json",
     "dist",
-    "install.md"
+    "install.md",
+    "manifest.json",
+    "manifest.mjs",
+    "manifest.d.mts"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -29,7 +32,13 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
-    }
+    },
+    "./manifest": {
+      "types": "./manifest.d.mts",
+      "import": "./manifest.mjs",
+      "default": "./manifest.mjs"
+    },
+    "./manifest.json": "./manifest.json"
   },
   "license": "Apache-2.0",
   "author": "Alex Kahn",
@@ -54,5 +63,8 @@
     "prettier": "3.9.6",
     "typescript": "5.9.3",
     "@absolutejs/changelog": "^0.10.0"
+  },
+  "absolutejs": {
+    "manifestContract": 2
   }
 }
