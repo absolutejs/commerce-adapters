@@ -62,7 +62,7 @@
     "@types/bun": "1.3.14",
     "prettier": "3.9.6",
     "typescript": "5.9.3",
-    "@absolutejs/changelog": "^0.10.0"
+    "@absolutejs/changelog": "^0.10.3"
   },
   "absolutejs": {
     "manifestContract": 2
