@@ -104,6 +104,7 @@
       "devDependencies": {
         "@absolutejs/commerce": "0.40.1-beta.52",
         "@types/bun": "^1.4.0",
+        "typescript": "5.9.3",
       },
       "peerDependencies": {
         "@absolutejs/commerce": ">=0.40.1-beta.47 <0.41",
