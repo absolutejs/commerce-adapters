@@ -103,3 +103,23 @@ test("webhook signature covers exact body", () => {
   expect(verifyNmiSignature("{}", sig, "test").valid).toBe(true);
   expect(verifyNmiSignature("{} ", sig, "test").valid).toBe(false);
 });
+
+test("invalid money, transaction IDs and empty report filters never reach the gateway", async () => {
+  let requests = 0;
+  const client = createNmiPayment({
+    profile: fortPointProfile,
+    apiKey: "test",
+    queryKey: "test",
+    fetchImpl: async () => {
+      requests++;
+      throw new Error("unexpected call");
+    },
+  });
+  expect(
+    (await client.refundTransaction({ transactionId: "42", amountCents: 1.5 }))
+      .error?.status,
+  ).toBe(400);
+  expect((await client.voidTransaction("..")).error?.status).toBe(400);
+  expect((await client.queryTransaction("")).error?.status).toBe(400);
+  expect(requests).toBe(0);
+});

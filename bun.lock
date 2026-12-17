@@ -97,7 +97,7 @@
     },
     "nmi": {
       "name": "@absolutejs/commerce-nmi",
-      "version": "0.1.0-beta.0",
+      "version": "0.1.0-beta.1",
       "dependencies": {
         "@xmldom/xmldom": "0.9.12",
       },

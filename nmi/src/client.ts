@@ -94,6 +94,9 @@ export const createNmiPayment = (config: NmiConfig) => {
   const queryTransactionBy = async (
     filter: { orderId: string } | { transactionId: string },
   ): Promise<Result<NmiQueryTransaction>> => {
+    const reference =
+      "orderId" in filter ? filter.orderId : filter.transactionId;
+    if (!reference?.trim()) return failure("Missing report reference", 400);
     if (!enabled("query") || !queryKey) {
       return {
         data: null,
@@ -125,7 +128,12 @@ export const createNmiPayment = (config: NmiConfig) => {
         },
       };
     }
-    const xml = await response.text();
+    const xml = await response.text().catch(() => null);
+    if (!xml)
+      return failure(
+        "Missing NMI report. Reconcile before retrying.",
+        HTTP_BAD_GATEWAY,
+      );
     if (
       !response.ok ||
       xmlValue(xml, "error") ||
@@ -364,8 +372,20 @@ export const createNmiPayment = (config: NmiConfig) => {
     return { data: customer, error: null };
   };
 
+  const validAmount = (cents: number) =>
+    Number.isSafeInteger(cents) && cents > 0;
+  const invalidAmount = () =>
+    Promise.resolve(
+      failure("Expected a positive integer amount in cents", 400),
+    );
+  const invalidPaymentId = () =>
+    Promise.resolve(failure("Invalid transaction ID", 400));
+  const validId = (value: string) =>
+    Boolean(value?.trim()) && !/^\.{1,2}$/u.test(value);
   const chargeNewCard = (input: NewCardChargeInput) =>
-    request("/payments/sale", newCardRequestFields(input));
+    !validAmount(input.amountCents)
+      ? invalidAmount()
+      : request("/payments/sale", newCardRequestFields(input));
 
   const validateNewCard = async (input: NewCardValidationInput) => {
     const result = await request(
@@ -395,21 +415,37 @@ export const createNmiPayment = (config: NmiConfig) => {
   };
 
   const chargeSavedCard = (input: SavedCardChargeInput) =>
-    request("/payments/sale", savedCardRequestFields(input));
+    !validAmount(input.amountCents)
+      ? invalidAmount()
+      : request("/payments/sale", savedCardRequestFields(input));
 
   const chargeSavedCardCustomerInitiated = (input: SavedCardChargeInput) =>
-    request("/payments/sale", customerInitiatedSavedCardRequestFields(input));
+    !validAmount(input.amountCents)
+      ? invalidAmount()
+      : request(
+          "/payments/sale",
+          customerInitiatedSavedCardRequestFields(input),
+        );
 
   const refundTransaction = (input: RefundInput) =>
-    request(`/payments/${encodeURIComponent(input.transactionId)}/refund`, {
-      amount:
-        input.amountCents === undefined
-          ? undefined
-          : input.amountCents / CENTS_PER_DOLLAR,
-    });
+    !validId(input.transactionId)
+      ? invalidPaymentId()
+      : input.amountCents !== undefined && !validAmount(input.amountCents)
+        ? invalidAmount()
+        : request(
+            `/payments/${encodeURIComponent(input.transactionId)}/refund`,
+            {
+              amount:
+                input.amountCents === undefined
+                  ? undefined
+                  : input.amountCents / CENTS_PER_DOLLAR,
+            },
+          );
 
   const voidTransaction = (transactionId: string) =>
-    request(`/payments/${encodeURIComponent(transactionId)}/void`, {});
+    !validId(transactionId)
+      ? invalidPaymentId()
+      : request(`/payments/${encodeURIComponent(transactionId)}/void`, {});
 
   return {
     queryTransaction,
