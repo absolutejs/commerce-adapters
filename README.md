@@ -5,6 +5,7 @@ Provider adapters for [`@absolutejs/commerce`](https://github.com/absolutejs/com
 ## Packages
 
 - `@absolutejs/commerce-stripe` — payments + checkout (Stripe)
+- `@absolutejs/commerce-nmi` — NMI v5 payments, reports, invoices and webhook verification with a Fort Point preset
 - `@absolutejs/commerce-easypost` — shipping rates + labels (EasyPost)
 - `@absolutejs/commerce-resend` — transactional email (Resend)
 - `@absolutejs/commerce-customcat` — print-on-demand fulfillment (CustomCat)

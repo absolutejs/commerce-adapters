@@ -1,0 +1,31 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/commerce-nmi",
+    "category": "commerce",
+    "tagline": "Reconcile tokenized NMI payments and refunds",
+    "description": "Tokenized NMI payments, refunds and verified reconciliation for AbsoluteJS commerce",
+    "docsUrl": "https://github.com/absolutejs/commerce-adapters/tree/main/nmi"
+  },
+  "discovery": {
+    "intents": ["reconcile tokenized NMI payments and refunds"],
+    "keywords": ["commerce", "nmi"]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Import @absolutejs/commerce-nmi in application code."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "@absolutejs/commerce",
+        "range": ">=0.40.1-beta.47 <0.41"
+      }
+    ]
+  }
+}

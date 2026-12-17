@@ -1,0 +1,56 @@
+{
+  "name": "@absolutejs/commerce-nmi",
+  "version": "0.1.0-beta.0",
+  "description": "NMI v5 vaulted payments, transaction reports, invoices and webhook verification for white-label gateways",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./manifest": {
+      "types": "./manifest.d.mts",
+      "import": "./manifest.mjs",
+      "default": "./manifest.mjs"
+    },
+    "./manifest.json": "./manifest.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "manifest.json",
+    "manifest.mjs",
+    "manifest.d.mts",
+    "src"
+  ],
+  "license": "Apache-2.0",
+  "author": "Alex Kahn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/absolutejs/commerce-adapters.git",
+    "directory": "nmi"
+  },
+  "peerDependencies": {
+    "@absolutejs/commerce": ">=0.40.1-beta.47 <0.41"
+  },
+  "devDependencies": {
+    "@absolutejs/commerce": "0.40.1-beta.52",
+    "@types/bun": "^1.4.0"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "absolute typecheck",
+    "build": "bun build src/index.ts --outdir dist --target node --external @xmldom/xmldom",
+    "check:package": "bun run typecheck && bun run test && bun run build",
+    "prepublishOnly": "bun run check:package"
+  },
+  "absolutejs": {
+    "manifestContract": 2
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "0.9.12"
+  }
+}
