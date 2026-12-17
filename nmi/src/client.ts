@@ -6,6 +6,7 @@ import type {
   NewCardValidationInput,
   SavedCardChargeInput,
   RefundInput,
+  NmiError,
   Result,
 } from "./types";
 import {
@@ -71,7 +72,7 @@ export type NmiConfig = {
   ) => Promise<Response>;
 };
 
-const failure = (message: string, status: number) =>
+const failure = (message: string, status: number): { data: null; error: NmiError } =>
   ({ data: null, error: { message, status } }) as const;
 
 export const createNmiPayment = (config: NmiConfig) => {
