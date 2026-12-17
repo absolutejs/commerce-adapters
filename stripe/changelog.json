@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Wait for paid Stripe Checkout sessions or confirmed zero totals before fulfillment.",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-17",
+			"version": "0.25.1-beta.17"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Expose direct provider configuration to Doctor without executing application code."
 				}

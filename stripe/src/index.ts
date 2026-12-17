@@ -598,8 +598,12 @@ export const createStripePayment = (config: StripeConfig): PaymentProvider => {
       checkout: {
         id: event.id,
         isComplete:
-          event.type === "checkout.session.completed" ||
-          event.type === "checkout.session.async_payment_succeeded",
+          (event.type === "checkout.session.completed" ||
+            event.type === "checkout.session.async_payment_succeeded") &&
+          session.status !== "expired" &&
+          (session.payment_status === "paid" ||
+            (session.payment_status === "no_payment_required" &&
+              session.amount_total === 0)),
         isFailed:
           event.type === "checkout.session.async_payment_failed" ||
           event.type === "checkout.session.expired",

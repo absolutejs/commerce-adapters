@@ -60,3 +60,7 @@ Hosts can pass `httpClient: Stripe.createFetchHttpClient(guardedFetch)` to both
 `createStripePayment` and `createStripeWebhookEndpointManager`. This keeps Stripe
 requests behind the host's outbound network policy without replacing checkout,
 webhook verification, or stable provider idempotency handling.
+
+## Delayed payments
+
+Keep checkout.session.async_payment_succeeded and checkout.session.async_payment_failed enabled for delayed methods. A completed session can still be unpaid. Fulfill only after isComplete becomes true. Review orders processed by older versions against provider settlement records before fulfillment. Upgrading leaves historical orders unchanged.
