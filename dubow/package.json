@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-dubow",
-  "version": "0.2.0-beta.2",
+  "version": "0.2.0-beta.3",
   "description": "Dubow design, catalog, pricing, and fulfillment integration for AbsoluteJS commerce",
   "type": "module",
   "main": "./dist/index.js",

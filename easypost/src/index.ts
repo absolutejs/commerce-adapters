@@ -20,7 +20,11 @@ type EpRate = {
   currency: string;
   delivery_days: number | null;
 };
-type EpShipment = {
+export type LabelObservation =
+  | { state: "matched"; label: ShippingLabel }
+  | { state: "unconfirmed" | "conflict" | "unavailable" };
+type EpShipment = Partial<EpBought> & {
+  refund_status?: string | null;
   id: string;
   rates: EpRate[];
 };
@@ -81,7 +85,10 @@ const mapLabel = (bought: EpBought): ShippingLabel => ({
 /** Build a `ShippingProvider` backed by an EasyPost account. */
 export const createEasyPostProvider = (
   config: EasyPostConfig,
-): ShippingProvider => {
+): Omit<ShippingProvider, "rates"> & {
+  inspectLabel(input: BuyInput): Promise<LabelObservation>;
+  rates(input: RateInput): Promise<(ShippingRate & { shipmentId: string })[]>;
+} => {
   const client = new EasyPostClient(config.apiKey);
 
   const createShipment = (input: RateInput) =>
@@ -91,29 +98,90 @@ export const createEasyPostProvider = (
       to_address: toEasyPostAddress(input.to),
     }) as Promise<EpShipment>;
 
-  const buy = (shipmentId: string, rate: EpRate) =>
-    client.Shipment.buy(shipmentId, rate as never) as Promise<EpBought>;
-
+  const observe = (
+    shipment: Omit<EpShipment, "rates">,
+    { shipmentId, rateId }: BuyInput,
+  ): LabelObservation => {
+    if (
+      !shipmentId?.trim() ||
+      !rateId?.trim() ||
+      shipment?.id !== shipmentId ||
+      shipment.refund_status
+    )
+      return { state: "conflict" };
+    if (
+      !shipment.postage_label &&
+      !shipment.selected_rate &&
+      !shipment.tracking_code
+    )
+      return { state: "unconfirmed" };
+    const rate = shipment.selected_rate;
+    if (
+      !rate ||
+      rate.id !== rateId ||
+      !rate.carrier?.trim() ||
+      !rate.service?.trim() ||
+      !rate.currency?.trim() ||
+      !rate.rate?.trim() ||
+      !Number.isFinite(Number(rate.rate)) ||
+      Number(rate.rate) < 0 ||
+      !shipment.postage_label?.label_url?.startsWith("https://") ||
+      !shipment.tracking_code?.trim()
+    )
+      return { state: "conflict" };
+    return { state: "matched", label: mapLabel(shipment as EpBought) };
+  };
+  const buy = async (shipmentId: string, rate: EpRate) => {
+    const result = observe(
+      (await client.Shipment.buy(shipmentId, rate as never)) as EpBought,
+      { shipmentId, rateId: rate.id },
+    );
+    if (result.state !== "matched")
+      throw Error(
+        "Label purchase unconfirmed. Inspect the original shipment before retrying.",
+      );
+    return result.label;
+  };
   return {
     async buyCheapestLabel(input) {
       const shipment = await createShipment(input);
 
-      return mapLabel(await buy(shipment.id, cheapest(shipment.rates)));
+      return buy(shipment.id, cheapest(shipment.rates));
     },
-    async buyLabel({ shipmentId, rateId }: BuyInput) {
+    async inspectLabel(input: BuyInput) {
+      if (!input.shipmentId?.trim() || !input.rateId?.trim())
+        return { state: "conflict" };
+      try {
+        return observe(
+          (await client.Shipment.retrieve(input.shipmentId)) as EpShipment,
+          input,
+        );
+      } catch {
+        return { state: "unavailable" };
+      }
+    },
+    async buyLabel(input: BuyInput) {
+      const { shipmentId, rateId } = input;
+      if (!shipmentId?.trim() || !rateId?.trim())
+        throw Error("Shipment and rate required");
       const shipment = (await client.Shipment.retrieve(
         shipmentId,
       )) as EpShipment;
-      const rate =
-        shipment.rates.find((entry) => entry.id === rateId) ??
-        cheapest(shipment.rates);
-
-      return mapLabel(await buy(shipment.id, rate));
+      const existing = observe(shipment, input);
+      if (existing.state === "matched") return existing.label;
+      if (existing.state !== "unconfirmed")
+        throw Error("Conflicting shipment or label");
+      const rates = shipment.rates.filter((entry) => entry.id === rateId);
+      if (rates.length !== 1) throw Error("Requested rate unavailable");
+      return buy(shipmentId, rates[0]!);
     },
     async rates(input) {
       const shipment = await createShipment(input);
 
-      return shipment.rates.map(mapRate);
+      return shipment.rates.map((rate) => ({
+        ...mapRate(rate),
+        shipmentId: shipment.id,
+      }));
     },
     async track(trackingNumber, carrier) {
       const tracker = (await client.Tracker.create({

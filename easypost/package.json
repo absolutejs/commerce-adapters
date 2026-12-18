@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-easypost",
-  "version": "0.19.19-beta.5",
+  "version": "0.19.19-beta.6",
   "description": "EasyPost shipping adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",

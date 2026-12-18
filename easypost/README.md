@@ -26,3 +26,7 @@ shop ships with whatever it already uses. Use a test API key for development.
 ## License
 
 Apache-2.0.
+
+## Reconciliation
+
+Save the shipmentId and chosen rate ID returned by `rates` before buying. This beta rejects an unavailable rate and checks for an existing label first. Use `inspectLabel({shipmentId,rateId})` after a timeout. Only a matched result has a reusable label. Unconfirmed, conflicting and unavailable responses require review. Never call `buyCheapestLabel` as a retry because it creates a new shipment. Serialize purchases in the host to prevent concurrent buys.

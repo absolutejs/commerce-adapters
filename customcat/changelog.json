@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Require merchant identity on submission and readback and preserve partial shipments.",
+					"symbols": [
+						"createCustomCatFulfillment"
+					]
+				}
+			],
+			"date": "2026-12-18",
+			"version": "0.6.20-beta.9"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
 						"instruction": "Upgrade @absolutejs/commerce to 0.40.1-beta.65 (with drizzle-orm 1.0.0-rc.6) alongside this release.",

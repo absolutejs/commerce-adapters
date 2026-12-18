@@ -1,10 +1,17 @@
 import type {
+	FulfillmentOrder,
+	FulfillmentProvider,
 	CatalogPage,
 	CatalogProduct,
 	CatalogSourceProvider,
 	ProductVariant
 } from '@absolutejs/commerce';
 
+import {
+	serializeDubowOrder,
+	validateDubowOrder,
+	type DubowOrderConfig
+} from './fulfillment';
 export const DUBOW_PRODUCTION_URL =
 	'https://integration.dubowtextile.com/integration/orderintegrationservice.svc/json';
 export const DUBOW_TEST_URL =
@@ -94,26 +101,20 @@ export const parseDubowProducts = (payload: unknown): DubowProductRecord[] => {
 		const mill = typeof entry.Mill === 'string' ? entry.Mill.trim() : '';
 		const requiresMill = entry.RequiresMill === true;
 		if (!Number.isInteger(id) || id < 1 || !name || !colors || !sizes)
-			throw new Error(
-				`Dubow product ${index + 1} is missing required fields`
-			);
+			throw new Error(`Dubow product ${index + 1} is missing required fields`);
 		if (requiresMill && !mill)
 			throw new Error(`Dubow product ${id} requires its exact mill`);
 
 		return {
 			Colors: colors,
 			Description:
-				typeof entry.Description === 'string'
-					? entry.Description.trim()
-					: '',
+				typeof entry.Description === 'string' ? entry.Description.trim() : '',
 			Id: id,
 			IsActive: entry.IsActive === true,
 			Mill: mill,
 			Name: name,
 			ProductType:
-				typeof entry.ProductType === 'string'
-					? entry.ProductType.trim()
-					: '',
+				typeof entry.ProductType === 'string' ? entry.ProductType.trim() : '',
 			RequiresMill: requiresMill,
 			Sizes: sizes
 		};
@@ -190,9 +191,7 @@ const errorsFrom = (payload: unknown) => {
 	const errors = Array.isArray(summary.Errors) ? summary.Errors : [];
 
 	const messages = errors.flatMap((error) =>
-		isRecord(error) &&
-		typeof error.Message === 'string' &&
-		error.Message.trim()
+		isRecord(error) && typeof error.Message === 'string' && error.Message.trim()
 			? [error.Message]
 			: []
 	);
@@ -266,8 +265,7 @@ export const createDubowClient = (config: DubowConfig) => {
 	if (!config.password.trim()) throw new Error('Dubow password is required');
 	const fetcher = config.fetch ?? globalThis.fetch;
 	const baseUrl = (
-		config.baseUrl ??
-		(config.sandbox ? DUBOW_TEST_URL : DUBOW_PRODUCTION_URL)
+		config.baseUrl ?? (config.sandbox ? DUBOW_TEST_URL : DUBOW_PRODUCTION_URL)
 	).replace(/\/$/u, '');
 	const authorization = () => ({
 		Password: config.password,
@@ -293,6 +291,8 @@ export const createDubowClient = (config: DubowConfig) => {
 			headers: options.body
 				? { 'content-type': 'application/json' }
 				: undefined,
+			redirect: 'error',
+			signal: AbortSignal.timeout(30000),
 			method: options.body ? 'POST' : 'GET'
 		});
 		const text = await response.text();
@@ -326,8 +326,7 @@ export const createDubowClient = (config: DubowConfig) => {
 							Colorways: input.colorways.map((colorway) => ({
 								Breaks: [],
 								ColorwayFileUrl: colorway.fileUrl,
-								CustomerColorwayCode:
-									colorway.customerColorwayCode,
+								CustomerColorwayCode: colorway.customerColorwayCode,
 								GarmentColor: colorway.garmentColor,
 								Notes: colorway.notes
 							})),
@@ -373,6 +372,81 @@ export const createDubowClient = (config: DubowConfig) => {
 					}
 				}
 			}),
+		readOrder: async (
+			customerId: number,
+			lookup: { CustomerPo: string } | { OrderID: number }
+		): Promise<FulfillmentOrder> => {
+			if (
+				!Number.isSafeInteger(customerId) ||
+				customerId < 1 ||
+				('CustomerPo' in lookup
+					? !lookup.CustomerPo.trim()
+					: !Number.isSafeInteger(lookup.OrderID) || lookup.OrderID < 1)
+			)
+				throw Error('Invalid Dubow order lookup');
+			const data = await request('orders/status', {
+				body: { RequestItems: [lookup] }
+			});
+			if (
+				!isRecord(data) ||
+				!isRecord(data.ResponseSummary) ||
+				data.ResponseSummary.IsSuccess !== true ||
+				!isRecord(data.ResponseSummary.Authorization) ||
+				data.ResponseSummary.Authorization.IsAuthenticated !== true ||
+				!Array.isArray(data.Orders) ||
+				data.Orders.length !== 1
+			)
+				throw Error('Dubow did not confirm one authenticated order');
+			const row: unknown = data.Orders[0];
+			if (
+				!isRecord(row) ||
+				row.CustomerID !== customerId ||
+				typeof row.CustomerPo !== 'string' ||
+				!row.CustomerPo.trim() ||
+				typeof row.OrderID !== 'number' ||
+				!Number.isSafeInteger(row.OrderID) ||
+				row.OrderID < 1 ||
+				('CustomerPo' in lookup
+					? lookup.CustomerPo !== row.CustomerPo
+					: lookup.OrderID !== row.OrderID)
+			)
+				throw Error('Dubow order identity mismatch');
+			const states = new Map<string, FulfillmentOrder['status']>([
+				['Entered', 'accepted'],
+				['Partially Received', 'accepted'],
+				['Received', 'accepted'],
+				['Order in Production', 'in_production'],
+				['Produced', 'in_production'],
+				['QA', 'in_production'],
+				["Partially QA'd", 'in_production'],
+				['Partially Shipped', 'partially_shipped'],
+				['Shipped', 'shipped'],
+				['Canceled', 'cancelled'],
+				['Invoiced', 'pending']
+			]);
+			const status =
+				row.IsCanceled === true
+					? 'cancelled'
+					: typeof row.OrderStatus === 'string'
+						? states.get(row.OrderStatus)
+						: undefined;
+			if (!status) throw Error('Unknown Dubow order status');
+			const tracking = Array.isArray(row.UniqueTrackingNumbers)
+				? row.UniqueTrackingNumbers.flatMap((item: unknown) =>
+						isRecord(item) &&
+						typeof item.TrackingNumber === 'string' &&
+						item.TrackingNumber.trim()
+							? [{ trackingNumber: item.TrackingNumber }]
+							: []
+					)
+				: [];
+			return {
+				providerOrderId: String(row.OrderID),
+				externalOrderId: row.CustomerPo,
+				status,
+				tracking
+			};
+		},
 		submitOrders: (orders: JsonRecord[]) =>
 			request('orders/new', { body: { Orders: orders } })
 	};
@@ -384,3 +458,38 @@ export {
 	type DubowOrderConfig,
 	type DubowProcurementType
 } from './fulfillment';
+
+/** A successful write still needs an independent customer-scoped PO lookup. */
+export function createDubowFulfillment(
+	config: DubowConfig,
+	orderConfig: DubowOrderConfig
+): FulfillmentProvider & {
+	getOrderByExternalId(id: string): Promise<FulfillmentOrder>;
+} {
+	const client = createDubowClient(config);
+	const getOrderByExternalId = (CustomerPo: string) =>
+		client.readOrder(orderConfig.customerId, { CustomerPo });
+	return {
+		id: 'dubow',
+		getOrderByExternalId,
+		getOrder: async (id) => {
+			if (!/^[1-9][0-9]*$/.test(id)) throw Error('Invalid Dubow order ID');
+			return client.readOrder(orderConfig.customerId, { OrderID: Number(id) });
+		},
+		validateOrder: (order) => validateDubowOrder(order, orderConfig),
+		async submitOrder(order) {
+			if (order.sandbox === true && !config.sandbox)
+				throw Error('Sandbox order requires a sandbox account');
+			const submitted = await client.submitOrders([
+				serializeDubowOrder(order, orderConfig)
+			]);
+			if (
+				!isRecord(submitted) ||
+				!isRecord(submitted.ResponseSummary) ||
+				submitted.ResponseSummary.IsSuccess !== true
+			)
+				throw Error('Dubow submission unconfirmed');
+			return getOrderByExternalId(order.externalOrderId);
+		}
+	};
+}

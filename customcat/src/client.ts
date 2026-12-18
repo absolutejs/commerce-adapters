@@ -30,6 +30,7 @@ export const createCustomCatRequest = (config: CustomCatHttpConfig) => {
     if (includeKeyInQuery) url.searchParams.set("api_key", config.apiKey);
     const response = await fetcher(url, {
       ...init,
+      redirect: "error",
       signal: init?.signal ?? AbortSignal.timeout(config.timeoutMs ?? 30000),
     });
     const text = await response.text();

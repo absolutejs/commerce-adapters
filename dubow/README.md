@@ -17,3 +17,7 @@ Mappings preserve embroidery, DTF, digital print, screen print and sublimation. 
 ## Validation
 
 `bun run check:package` runs type checking, mocked outbound-request tests and build/declaration output. Tests send no real orders.
+
+## Reconciliation
+
+Use `createDubowFulfillment(config, orderConfig)` with the server-controlled customer configuration. The provider validates and serializes one order, submits once and looks up the customer PO independently. It requires a single authenticated order with matching CustomerID and PO or OrderID. `getOrderByExternalId` queries the PO. `getOrder` queries the numeric Dubow order ID. A failed lookup never submits. A partial shipment remains open. Check ambiguous orders directly with the provider before taking any further action.

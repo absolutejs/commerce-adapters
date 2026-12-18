@@ -80,7 +80,9 @@ export type CustomCatConfig = {
 
 const customCatStatus = (value: unknown): FulfillmentStatus => {
   const status = stringValue(value).trim().toLowerCase();
-  if (status.includes("ship")) return "shipped";
+  if (status === "partially shipped" || status === "partially_shipped")
+    return "partially_shipped";
+  if (status === "shipped" || status === "fully shipped") return "shipped";
   if (status.includes("cancel")) return "cancelled";
   if (status.includes("fail") || status.includes("error")) return "failed";
   if (
@@ -184,8 +186,32 @@ const normalizeOrder = (
 
 export const createCustomCatFulfillment = (
   config: CustomCatConfig,
-): FulfillmentProvider => {
+): FulfillmentProvider & {
+  getOrderByExternalId(id: string): Promise<FulfillmentOrder>;
+} => {
   const request = createCustomCatRequest(config);
+  const read = async (id: string, external: boolean) => {
+    if (!id.trim() || id === "." || id === "..")
+      throw Error("CustomCat order reference required");
+    const payload = await request(
+      `/order/status/${encodeURIComponent(id)}`,
+      undefined,
+      true,
+    );
+    if (
+      !record(payload) ||
+      !stringValue(payload.ORDER_ID ?? payload.order_id).trim() ||
+      !stringValue(payload.ORDER_STATUS ?? payload.status).trim()
+    )
+      throw Error("CustomCat order response is malformed");
+    const order = normalizeOrder(payload, id);
+    if (
+      order.externalOrderId !== id &&
+      (external || order.providerOrderId !== id)
+    )
+      throw Error("CustomCat order reference mismatch");
+    return order;
+  };
 
   return {
     cancelOrder: async (providerOrderId) => {
@@ -200,18 +226,8 @@ export const createCustomCatFulfillment = (
 
       return normalizeOrder(payload, providerOrderId);
     },
-    getOrder: async (providerOrderId) => {
-      const payload = await request(
-        `/order/status/${encodeURIComponent(providerOrderId)}`,
-        undefined,
-        true,
-      );
-
-      if (!record(payload))
-        throw new Error("CustomCat order response is malformed");
-
-      return normalizeOrder(payload, providerOrderId);
-    },
+    getOrder: (id) => read(id, false),
+    getOrderByExternalId: (id) => read(id, true),
     id: "customcat",
     parseWebhook: async (webhookRequest): Promise<FulfillmentEvent> => {
       const payload = (await webhookRequest.json()) as JsonRecord;
@@ -241,6 +257,12 @@ export const createCustomCatFulfillment = (
       };
     },
     submitOrder: async (order) => {
+      if (
+        !order.externalOrderId?.trim() ||
+        order.externalOrderId === "." ||
+        order.externalOrderId === ".."
+      )
+        throw Error("CustomCat order reference required");
       const validation = validateCustomCatOrder(order);
       if (!validation.valid)
         throw new Error(
@@ -291,6 +313,12 @@ export const createCustomCatFulfillment = (
       if (!record(payload))
         throw new Error("CustomCat order response is malformed");
 
+      if (
+        !order.externalOrderId.trim() ||
+        stringValue(payload.ORDER_ID ?? payload.order_id) !==
+          order.externalOrderId
+      )
+        throw Error("CustomCat submission identity unconfirmed");
       return normalizeOrder(payload, order.externalOrderId);
     },
     validateOrder: validateCustomCatOrder,

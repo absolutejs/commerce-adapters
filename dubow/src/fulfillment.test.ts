@@ -2,6 +2,7 @@ import type { FulfillmentOrderRequest } from '@absolutejs/commerce';
 import { expect, test } from 'bun:test';
 import {
 	createDubowClient,
+	createDubowFulfillment,
 	serializeDubowOrder,
 	validateDubowOrder,
 	type DubowOrderConfig
@@ -93,9 +94,7 @@ test('captured orders/new body preserves garment variants, each method and appro
 		'Navy',
 		'White'
 	]);
-	expect(lines[0].LineItemSizes).toEqual([
-		{ Quantity: 2, SizeAsString: 'L' }
-	]);
+	expect(lines[0].LineItemSizes).toEqual([{ Quantity: 2, SizeAsString: 'L' }]);
 	expect(lines[0].Designs[0]).toEqual({
 		DesignID: 123,
 		DesignTypeName: 'Embroidery',
@@ -120,8 +119,7 @@ test('captured orders/new body preserves garment variants, each method and appro
 test('procurement is explicit, with trusted per-line override', () => {
 	const order = fixture();
 	expect(
-		validateDubowOrder(order, { ...config, procurementType: undefined })
-			.valid
+		validateDubowOrder(order, { ...config, procurementType: undefined }).valid
 	).toBe(false);
 	order.lines[0]!.metadata!.procurementType = 'Custom';
 	const serialized = serializeDubowOrder(order, config);
@@ -198,9 +196,46 @@ test('screen-print minimum combines sizes in one approved colorway but never unr
 	}
 	expect(validateDubowOrder(order, config).valid).toBe(false);
 	(
-		order.lines[1]!.metadata!.artworkMappings as Array<
-			Record<string, unknown>
-		>
+		order.lines[1]!.metadata!.artworkMappings as Array<Record<string, unknown>>
 	)[0].providerColorwayCode = '400';
 	expect(validateDubowOrder(order, config).valid).toBe(true);
+});
+
+test('submit once then bind the accepted PO to a customer-scoped lookup', async () => {
+	const paths: string[] = [];
+	const provider = createDubowFulfillment(
+		{
+			userId: 2,
+			password: 'local',
+			sandbox: true,
+			fetch: async (url, init) => {
+				const path = new URL(String(url)).pathname.split('/').pop()!;
+				paths.push(path);
+				const payload = JSON.parse(String(init?.body));
+				if (path === 'new')
+					expect(payload.Orders[0].PoNumber).toBe('approved-order');
+				else
+					expect(payload.RequestItems).toEqual([
+						{ CustomerPo: 'approved-order' }
+					]);
+				return Response.json({
+					ResponseSummary: {
+						IsSuccess: true,
+						Authorization: { IsAuthenticated: true }
+					},
+					Orders: [
+						{
+							CustomerID: 34,
+							CustomerPo: 'approved-order',
+							OrderID: 9,
+							OrderStatus: 'Entered'
+						}
+					]
+				});
+			}
+		},
+		config
+	);
+	expect((await provider.submitOrder(fixture())).providerOrderId).toBe('9');
+	expect(paths).toEqual(['new', 'status']);
 });

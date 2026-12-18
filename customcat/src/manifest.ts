@@ -131,7 +131,7 @@ export const manifest = defineManifest<CustomCatConfig, FulfillmentProvider>()({
         peers: [
           {
             name: "@absolutejs/execution",
-            range: ">=0.15.0 <0.16",
+            range: ">=0.15.0 <0.17",
             reason: "Certified mandate-bound effect execution",
           },
         ],

@@ -53,3 +53,7 @@ a configurable `timeoutMs` (30 seconds by default).
 ### Complete inventory refresh
 
 `getCatalogInventory()` reads a fresh, paginated catalog snapshot. Unlike product-detail lookups, this includes discontinued variants with explicit zero stock. Unknown stock remains unknown. Commerce 0.40.1-beta.56 or later uses this snapshot once per refresh; earlier runners keep their existing per-product behavior.
+
+## Reconciliation
+
+Use `getOrderByExternalId` with the exact merchant order ID after a timeout. Status reads require the merchant ID and status in the response. Partial shipment stays open. Submission now requires the provider to echo the merchant ID. Keep an unconfirmed order quarantined for review. Never switch IDs to retry an uncertain write.

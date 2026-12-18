@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 
+let observed: unknown = { id: "shipment-1", rates: [] };
 const calls: Array<{ input: unknown; operation: string }> = [];
 
 mock.module("@easypost/api", () => ({
@@ -51,10 +52,7 @@ mock.module("@easypost/api", () => ({
           ],
         };
       },
-      retrieve: async () => ({
-        id: "shipment-1",
-        rates: [],
-      }),
+      retrieve: async () => observed,
     };
 
     readonly Tracker = {
@@ -123,4 +121,42 @@ describe("EasyPost shipping provider", () => {
       trackingUrl: "https://track.example/tracker",
     });
   });
+});
+
+test("a previous purchase is read without another buy and a missing rate never falls back", async () => {
+  const provider = createEasyPostProvider({ apiKey: "fixture" });
+  calls.length = 0;
+  const input = { shipmentId: "shipment-1", rateId: "rate" };
+  const rate = {
+    id: "rate",
+    currency: "USD",
+    service: "Ground",
+    carrier: "USPS",
+    rate: "1.90",
+  };
+  const bought = {
+    id: "shipment-1",
+    rates: [rate],
+    selected_rate: rate,
+    tracking_code: "track",
+    postage_label: { label_url: "https://example.test/label" },
+  };
+  observed = bought;
+  expect((await provider.inspectLabel(input)).state).toBe("matched");
+  expect((await provider.buyLabel(input)).trackingNumber).toBe("track");
+  for (const patch of [
+    { id: "other" },
+    { selected_rate: { ...rate, id: "different" } },
+    { refund_status: "submitted" },
+    { postage_label: null },
+    { tracking_code: "" },
+  ]) {
+    observed = { ...bought, ...patch };
+    expect((await provider.inspectLabel(input)).state).toBe("conflict");
+    await expect(provider.buyLabel(input)).rejects.toThrow();
+  }
+  observed = { id: "shipment-1", rates: [{ ...rate, id: "other" }] };
+  expect((await provider.inspectLabel(input)).state).toBe("unconfirmed");
+  await expect(provider.buyLabel(input)).rejects.toThrow();
+  expect(calls).toHaveLength(0);
 });
