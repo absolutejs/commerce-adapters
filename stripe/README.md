@@ -64,3 +64,7 @@ webhook verification, or stable provider idempotency handling.
 ## Delayed payments
 
 Keep checkout.session.async_payment_succeeded and checkout.session.async_payment_failed enabled for delayed methods. A completed session can still be unpaid. Fulfill only after isComplete becomes true. Review orders processed by older versions against provider settlement records before fulfillment. Upgrading leaves historical orders unchanged.
+
+## Read-only reconciliation
+
+Use `await payment.readSettlement(sessionId)` with Commerce reconciliation. The reader verifies the expanded payment intent and latest charge. A refunded, disputed or incomplete charge cannot authorize recovery. Commerce requires live mode and checks the session metadata against the owner and intent. Keep the observation private.

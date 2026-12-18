@@ -42,3 +42,9 @@ require additional adapter code. Never derive a host from a shopper request.
 
 Keep API keys, query keys, webhook secrets and raw responses on the server.
 Use gateway-approved sandbox credentials and verify each operation before enabling live payments.
+
+## Read-only reconciliation
+
+Use `await gateway.readSettlement(transactionId)` with a query-only profile and key. This never submits a charge. Only a complete USD card report with one successful sale or capture and one successful matching settlement qualifies as paid. Pending settlement, reversals, unsupported action histories, malformed reports and network errors cannot authorize recovery. Supply a trusted live merchant configuration on the server. Query reports alone do not certify the environment.
+
+Persist the transaction ID as the Commerce provider session reference. Use the checkout intent ID as the NMI external order ID. For existing orders use the server-side `nmiOrderIdFor` mapping in Commerce. Keep customer data, credentials and transaction details out of Doctor evidence. Run `absolute doctor --commerce-nmi --production` to review configuration and call sites.

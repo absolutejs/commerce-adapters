@@ -316,8 +316,91 @@ const toAddress = (
   };
 };
 
+// Read the expanded payment rather than inferring settlement from checkout
+// completion. Refunds and disputes can arrive after the original success.
+const readStripeSettlement = async (stripe: Stripe, reference: string) => {
+  const provider = "stripe" as const;
+  const ambiguous = { provider, state: "ambiguous" } as const;
+  try {
+    const session = await stripe.checkout.sessions.retrieve(reference, {
+      expand: ["payment_intent.latest_charge"],
+    });
+    const intent = session.payment_intent;
+    const amount = session.amount_total;
+    if (
+      session.id !== reference ||
+      session.mode !== "payment" ||
+      amount === null ||
+      !Number.isSafeInteger(amount) ||
+      !session.currency
+    )
+      return ambiguous;
+    const base = {
+      provider,
+      reference,
+      merchantOrderId: session.metadata?.checkoutIntentId,
+      ownerKey: session.metadata?.ownerKey,
+      live: session.livemode,
+      amountCents: amount,
+      currency: session.currency,
+      customerName: session.customer_details?.name,
+      customerEmail: session.customer_details?.email,
+      shippingAddress: toAddress(session.customer_details),
+    };
+    if (session.status === "expired")
+      return { ...base, state: "failed" } as const;
+    if (session.payment_status === "unpaid")
+      return { ...base, state: "pending" } as const;
+    if (session.status !== "complete") return ambiguous;
+    if (
+      session.payment_status === "no_payment_required" &&
+      amount === 0 &&
+      !intent
+    )
+      return { ...base, state: "paid" } as const;
+    if (
+      session.payment_status !== "paid" ||
+      !intent ||
+      typeof intent === "string" ||
+      intent.livemode !== session.livemode ||
+      intent.status !== "succeeded" ||
+      intent.amount_received !== amount ||
+      intent.currency !== session.currency
+    )
+      return ambiguous;
+    const charge = intent.latest_charge;
+    if (
+      !charge ||
+      typeof charge === "string" ||
+      charge.payment_intent !== intent.id ||
+      charge.livemode !== session.livemode ||
+      charge.currency !== session.currency ||
+      charge.amount_captured !== amount ||
+      charge.status !== "succeeded" ||
+      !charge.paid ||
+      !charge.captured
+    )
+      return ambiguous;
+    const state =
+      charge.disputed === false &&
+      charge.refunded === false &&
+      charge.amount_refunded === 0
+        ? ("paid" as const)
+        : ("reversed" as const);
+    return { ...base, state, paymentId: intent.id };
+  } catch {
+    return { provider, state: "unavailable" } as const;
+  }
+};
+
 /** Build a `PaymentProvider` backed by Stripe (stripe-node, Basil API). */
-export const createStripePayment = (config: StripeConfig): PaymentProvider => {
+export const createStripePayment = (
+  config: StripeConfig,
+): PaymentProvider & {
+  readSettlement: (
+    reference: string,
+  ) => ReturnType<typeof readStripeSettlement>;
+} => {
   const stripe = new Stripe(config.secretKey, {
     httpClient: config.httpClient,
   });
@@ -629,6 +712,7 @@ export const createStripePayment = (config: StripeConfig): PaymentProvider => {
 
       return coupon.id;
     },
+    readSettlement: (reference) => readStripeSettlement(stripe, reference),
     async retrieveCheckout(sessionId: string) {
       const session = await stripe.checkout.sessions.retrieve(sessionId);
 

@@ -1,3 +1,4 @@
+import {readSettlementReport} from "./settlement";
 import type {
   NmiCustomerReference,
   NmiQueryTransaction,
@@ -92,9 +93,9 @@ export const createNmiPayment = (config: NmiConfig) => {
   const enabled = (feature: NmiFeature) => features.has(feature);
   const send = (input: string | URL, init: RequestInit) =>
     (config.fetchImpl ?? fetch)(input, { ...init, redirect: "error" });
-  const queryTransactionBy = async (
+  const fetchReport = async (
     filter: { orderId: string } | { transactionId: string },
-  ): Promise<Result<NmiQueryTransaction>> => {
+  ): Promise<Result<string>> => {
     const reference =
       "orderId" in filter ? filter.orderId : filter.transactionId;
     if (!reference?.trim()) return failure("Missing report reference", 400);
@@ -165,6 +166,12 @@ export const createNmiPayment = (config: NmiConfig) => {
         },
       };
     }
+    return {data:xml,error:null}
+  }
+  const queryTransactionBy=async(filter:{orderId:string}|{transactionId:string}):Promise<Result<NmiQueryTransaction>>=>{
+    const report=await fetchReport(filter)
+    if(report.error)return report
+    const xml=report.data
     const transaction = parseQueryTransaction(xml);
     if (!transaction.transactionId) {
       const emptyReport =
@@ -449,6 +456,11 @@ export const createNmiPayment = (config: NmiConfig) => {
       : request(`/payments/${encodeURIComponent(transactionId)}/void`, {});
 
   return {
+    async readSettlement(reference:string){
+      const report=await fetchReport({transactionId:reference})
+      if(report.error)return {provider:"nmi",state:"unavailable"} as const
+      return readSettlementReport(report.data,reference)
+    },
     queryTransaction,
     queryTransactionByOrderId,
     queryCustomer,

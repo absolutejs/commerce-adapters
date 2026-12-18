@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Read checkout settlement, refunds and disputes for explicit Commerce recovery.",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-18",
+			"version": "0.25.1-beta.18"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Wait for paid Stripe Checkout sessions or confirmed zero totals before fulfillment.",
 					"symbols": [

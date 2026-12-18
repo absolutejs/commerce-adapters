@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-nmi",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "description": "NMI v5 vaulted payments, transaction reports, invoices and webhook verification for white-label gateways",
   "type": "module",
   "main": "./dist/index.js",
