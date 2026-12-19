@@ -353,3 +353,161 @@ test("signed renewal hints require live invoice, customer, price and period agre
     expect((await read()).status).toBe(status);
   }
 });
+
+test("Stripe previews, rechecks and submits only the exact proration or a two-phase schedule", async () => {
+  const now = Math.floor(Date.now() / 1000),
+    start = now - 100,
+    end = now + 100;
+  const old = {
+    id: "price_old",
+    currency: "usd",
+    billing_scheme: "per_unit",
+    recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
+    unit_amount: 1000,
+  };
+  const price = { ...old, id: "price_new", unit_amount: 2000, active: true };
+  const item = {
+    id: "si_1",
+    price: old,
+    quantity: 1,
+    current_period_start: start,
+    current_period_end: end,
+  };
+  const invoice = {
+    id: "in_old",
+    status: "paid",
+    amount_remaining: 0,
+    amount_paid: 1000,
+    customer: "cus",
+    parent: { subscription_details: { subscription: "sub_a" } },
+  };
+  const line = (amount: number, id: string) => ({
+    amount,
+    quantity: 1,
+    currency: "usd",
+    period: { start: now, end },
+    parent: {
+      subscription_item_details: {
+        subscription: "sub_a",
+        subscription_item: item.id,
+        proration: true,
+      },
+    },
+    pricing: { price_details: { price: id } },
+  });
+  const bill = {
+    ...invoice,
+    id: "in_upgrade",
+    billing_reason: "subscription_update",
+    currency: "usd",
+    total: 500,
+    amount_due: 500,
+    amount_paid: 500,
+    lines: {
+      has_more: false,
+      data: [line(-500, old.id), line(1000, price.id)],
+    },
+  };
+  const sub = {
+    id: "sub_a",
+    customer: "cus",
+    status: "active",
+    collection_method: "charge_automatically",
+    items: { data: [item], has_more: false },
+    latest_invoice: invoice,
+  };
+  const phase = {
+    start_date: start,
+    end_date: end,
+    items: [{ price: old.id, quantity: 1 }],
+  };
+  const schedule = {
+    subscription: sub.id,
+    id: "sub_sched_test",
+    phases: [phase],
+  };
+  const writes: { url: string; body: URLSearchParams; key: string | null }[] =
+    [];
+  let previews = 0;
+  const client = createStripePayment({
+    webhookSecret: "whsec_test",
+    secretKey: "sk_test",
+    httpClient: Stripe.createFetchHttpClient(async (url, init) => {
+      const u = new URL(String(url)).pathname;
+      if (u.endsWith("/create_preview")) {
+        previews++;
+        return Response.json(bill);
+      }
+      if (u.includes("/prices/")) return Response.json(price);
+      if (init?.method === "POST") {
+        writes.push({
+          url: u,
+          body: new URLSearchParams(String(init.body)),
+          key: new Headers(init.headers).get("idempotency-key"),
+        });
+        if (u.endsWith("subscription_schedules"))
+          return Response.json(schedule);
+        if (u.endsWith("sub_sched_test"))
+          return Response.json({
+            ...schedule,
+            phases: [
+              phase,
+              { start_date: end, items: [{ price: price.id, quantity: 1 }] },
+            ],
+          });
+        return Response.json({ ...sub, latest_invoice: bill });
+      }
+      return Response.json(sub);
+    }),
+  });
+  const r = {
+    changeId: crypto.randomUUID(),
+    subscriptionId: sub.id,
+    providerCustomerId: "cus",
+    oldPriceId: old.id,
+    priceId: price.id,
+    kind: "upgrade" as const,
+    start: start * 1000,
+    end: end * 1000,
+    effectiveAt: now * 1000,
+    invoiceId: invoice.id,
+  };
+  const q = await client.previewPlanChange(r);
+  expect(q).toEqual({ amount: 500, currency: "usd" });
+  await expect(
+    client.submitPlanChange(r, { ...q, amount: 400 }),
+  ).rejects.toThrow();
+  expect(writes.length).toBe(0);
+  expect(await client.submitPlanChange(r, q)).toEqual({ reference: bill.id });
+  expect(previews).toBe(3);
+  expect(writes[0]!.key).toContain(r.changeId);
+  expect(writes[0]!.body.get("proration_date")).toBe(String(now));
+  expect(writes[0]!.body.get("payment_behavior")).toBe("pending_if_incomplete");
+  expect(writes[0]!.body.get("proration_behavior")).toBe("always_invoice");
+  sub.latest_invoice = bill;
+  item.price = price;
+  expect(await client.inspectPlanChange(r, q)).toEqual({ reference: bill.id });
+  expect(await client.readSubscription(sub.id)).toMatchObject({
+    status: "paid",
+    proration: { oldPriceId: old.id, effectiveAt: r.effectiveAt, amount: 500 },
+  });
+  bill.lines.data[0]!.amount = -499;
+  await expect(client.readSubscription(sub.id)).rejects.toThrow();
+  item.price = old;
+  sub.latest_invoice = invoice;
+  price.unit_amount = 500;
+  const d = {
+    ...r,
+    changeId: crypto.randomUUID(),
+    kind: "downgrade" as const,
+    effectiveAt: r.end,
+  };
+  expect(
+    await client.submitPlanChange(d, await client.previewPlanChange(d)),
+  ).toEqual({ reference: schedule.id });
+  expect(writes[1]!.body.get("from_subscription")).toBe("sub_a");
+  expect(writes[2]!.body.get("phases[1][start_date]")).toBe(String(end));
+  expect(writes[2]!.body.get("phases[1][items][0][price]")).toBe(price.id);
+  expect(writes[2]!.body.get("end_behavior")).toBe("release");
+  expect(writes[2]!.key).not.toBe(writes[1]!.key);
+});

@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "changed",
+					"summary": "Preview and submit paid plan upgrades and schedule renewal downgrades",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.25.1-beta.21"
+		},
+		{
+			"changes": [
+				{
+					"kind": "changed",
 					"summary": "Verify subscription events separately and retrieve the current plan and invoice",
 					"symbols": [
 						"createStripePayment"
