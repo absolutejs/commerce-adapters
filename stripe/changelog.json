@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "changed",
+					"summary": "Verify subscription events separately and retrieve the current plan and invoice",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.25.1-beta.20"
+		},
+		{
+			"changes": [
+				{
+					"kind": "changed",
 					"summary": "Read current dispute decisions using the same payment identity normalization as signed webhooks.",
 					"symbols": [
 						"createStripePayment"

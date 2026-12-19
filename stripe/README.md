@@ -72,3 +72,7 @@ Use `await payment.readSettlement(sessionId)` with Commerce reconciliation. The 
 ## Review a dispute
 
 Use `await payment.readDispute(providerDisputeId)` on the original merchant installation to retrieve a fresh normalized dispute for Commerce review. This read-only lookup uses the same payment identity and deadline normalization as webhook verification. Keep the account credentials server-side. Require operator authorization and an exact case match before recognizing a late win.
+
+## Recurring membership events
+
+Route signed invoice and customer.subscription notifications to verifySubscriptionEvent using the installation's secret. Pass the resulting subscription reference to readSubscription through Commerce beta.77 reconcileMembershipEvent. The signed body identifies what to refresh. Only the live subscription and expanded invoice establish access. Use fixed recurring prices, one unit per subscription and one Stripe account per installation. Review unsupported multi-line and prorated billing manually. Keep retries and cancellation scheduling in Stripe. The checkout event reader rejects subscription notifications.

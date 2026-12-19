@@ -394,9 +394,108 @@ const readStripeSettlement = async (stripe: Stripe, reference: string) => {
 };
 
 /** Build a `PaymentProvider` backed by Stripe (stripe-node, Basil API). */
+function stripeRef(value: string | { id: string } | null | undefined) {
+  return typeof value === "string" ? value : value?.id;
+}
+async function readStripeSubscription(stripe: Stripe, id: string) {
+  if (!/^sub_[a-zA-Z0-9]+$/.test(id)) throw Error("Invalid subscription");
+  const sub = await stripe.subscriptions.retrieve(id, {
+    expand: ["latest_invoice"],
+  });
+  const item = sub.items.data[0];
+  const customer = stripeRef(sub.customer);
+  if (
+    sub.id !== id ||
+    !customer ||
+    sub.items.has_more ||
+    sub.items.data.length !== 1 ||
+    !item?.price?.recurring ||
+    item.quantity !== 1
+  )
+    throw Error("Review subscription identity and plan");
+  const cancelAt =
+    sub.cancel_at != null
+      ? sub.cancel_at * 1000
+      : sub.cancel_at_period_end
+        ? item.current_period_end * 1000
+        : null;
+  const base = {
+    subscriptionId: id,
+    providerCustomerId: customer,
+    priceId: item.price.id,
+    cancelAt,
+  };
+  if (sub.status === "canceled" || sub.status === "incomplete_expired")
+    return { ...base, status: "cancelled" } as const;
+  if (sub.pause_collection) throw Error("Review paused collection");
+  if (
+    sub.status === "past_due" ||
+    sub.status === "unpaid" ||
+    sub.status === "incomplete"
+  )
+    return { ...base, status: "failed" } as const;
+  if (sub.status === "trialing" && sub.trial_start && sub.trial_end)
+    return {
+      ...base,
+      status: "trial",
+      start: sub.trial_start * 1000,
+      end: sub.trial_end * 1000,
+    } as const;
+  const invoice = sub.latest_invoice;
+  if (
+    sub.status !== "active" ||
+    !invoice ||
+    typeof invoice === "string" ||
+    invoice.status !== "paid" ||
+    stripeRef(invoice.customer) !== customer ||
+    stripeRef(invoice.parent?.subscription_details?.subscription) !== id ||
+    invoice.lines.has_more ||
+    invoice.lines.data.length !== 1 ||
+    invoice.amount_remaining !== 0 ||
+    invoice.amount_paid_off_stripe
+  )
+    throw Error("Review subscription invoice");
+  const line = invoice.lines.data[0];
+  const details = line?.parent?.subscription_item_details;
+  if (
+    !line ||
+    !details ||
+    details.proration !== false ||
+    details.subscription !== id ||
+    details.subscription_item !== item.id ||
+    stripeRef(line.pricing?.price_details?.price) !== item.price.id ||
+    line.quantity !== 1 ||
+    line.period.start !== item.current_period_start ||
+    line.period.end !== item.current_period_end ||
+    line.amount <= 0 ||
+    invoice.currency !== item.price.currency
+  )
+    throw Error("Review subscription period");
+  const period = {
+    ...base,
+    start: line.period.start * 1000,
+    end: line.period.end * 1000,
+    invoiceId: invoice.id,
+  };
+  if (invoice.amount_paid > 0 && invoice.total > 0)
+    return { ...period, status: "paid" } as const;
+  if (
+    invoice.amount_paid === 0 &&
+    invoice.total === 0 &&
+    line.discount_amounts?.reduce((sum, d) => sum + d.amount, 0) === line.amount
+  )
+    return { ...period, status: "discounted" } as const;
+  throw Error("Review subscription funding");
+}
+
 export const createStripePayment = (
   config: StripeConfig,
 ): PaymentProvider & {
+  readSubscription: (id: string) => ReturnType<typeof readStripeSubscription>;
+  verifySubscriptionEvent: (
+    payload: string,
+    signature: string,
+  ) => Promise<string | null>;
   readDispute: (providerDisputeId: string) => Promise<PaymentDispute>;
   readSettlement: (
     reference: string,
@@ -676,6 +775,11 @@ export const createStripePayment = (
         kind: "dispute",
         type: event.type,
       };
+    if (
+      event.type.startsWith("invoice.") ||
+      event.type.startsWith("customer.subscription.")
+    )
+      throw Error("Use verifySubscriptionEvent for subscription notifications");
     const session = event.data.object as Stripe.Checkout.Session;
 
     return {
@@ -700,6 +804,25 @@ export const createStripePayment = (
 
   return {
     createCheckout,
+    readSubscription: (id) => readStripeSubscription(stripe, id),
+    async verifySubscriptionEvent(payload, signature) {
+      const event = await constructStripeWebhookEvent(
+        payload,
+        signature,
+        webhookSecrets,
+        config.onWebhookSecretVerified,
+      );
+      if (event.type.startsWith("customer.subscription."))
+        return (event.data.object as Stripe.Subscription).id;
+      if (event.type.startsWith("invoice."))
+        return (
+          stripeRef(
+            (event.data.object as Stripe.Invoice).parent?.subscription_details
+              ?.subscription,
+          ) ?? null
+        );
+      return null;
+    },
     async createCoupon(input: CreateCouponInput) {
       const coupon = await stripe.coupons.create(
         input.percentOff

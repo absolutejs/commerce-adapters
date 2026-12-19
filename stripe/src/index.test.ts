@@ -265,3 +265,91 @@ test("readDispute looks up the exact live dispute and normalizes charge-only pay
     "/v1/disputes/dp_other",
   ]);
 });
+
+test("signed renewal hints require live invoice, customer, price and period agreement", async () => {
+  const secret = "whsec_test";
+  const line = {
+    quantity: 1,
+    amount: 100,
+    discount_amounts: [{ amount: 100 }],
+    period: { start: 10, end: 20 },
+    parent: {
+      subscription_item_details: {
+        subscription: "sub_a",
+        subscription_item: "si_a",
+        proration: false,
+      },
+    },
+    pricing: { price_details: { price: "price_a" } },
+  };
+  const invoice = {
+    id: "in_a",
+    currency: "usd",
+    status: "paid",
+    amount_paid: 100,
+    total: 100,
+    amount_remaining: 0,
+    customer: "cus_a",
+    parent: { subscription_details: { subscription: "sub_a" } },
+    lines: { data: [line], has_more: false },
+  };
+  const sub = {
+    id: "sub_a",
+    customer: "cus_a",
+    status: "active",
+    trial_start: 10,
+    trial_end: 20,
+    cancel_at_period_end: true,
+    latest_invoice: invoice,
+    items: {
+      has_more: false,
+      data: [
+        {
+          id: "si_a",
+          price: { id: "price_a", currency: "usd", recurring: {} },
+          quantity: 1,
+          current_period_start: 10,
+          current_period_end: 20,
+        },
+      ],
+    },
+  };
+  const payment = createStripePayment({
+    secretKey: "sk_test",
+    webhookSecrets: [secret],
+    httpClient: Stripe.createFetchHttpClient(async () => Response.json(sub)),
+  });
+  const payload = JSON.stringify({
+    type: "invoice.paid",
+    data: { object: invoice },
+  });
+  const sig = await Stripe.webhooks.generateTestHeaderStringAsync({
+    payload,
+    secret,
+  });
+  await expect(
+    payment.verifySubscriptionEvent(payload, "bad"),
+  ).rejects.toThrow();
+  expect(await payment.verifySubscriptionEvent(payload, sig)).toBe("sub_a");
+  await expect(payment.verifyEvent!(payload, sig)).rejects.toThrow();
+  const read = () => payment.readSubscription("sub_a");
+  expect(await read()).toMatchObject({ status: "paid", cancelAt: 20000 });
+  invoice.customer = "other";
+  await expect(read()).rejects.toThrow();
+  invoice.customer = "cus_a";
+  line.parent.subscription_item_details.proration = true;
+  await expect(read()).rejects.toThrow();
+  line.parent.subscription_item_details.proration = false;
+  invoice.total = invoice.amount_paid = 0;
+  expect((await read()).status).toBe("discounted");
+  line.discount_amounts = [];
+  await expect(read()).rejects.toThrow();
+  for (const [state, status] of [
+    ["trialing", "trial"],
+    ["past_due", "failed"],
+    ["canceled", "cancelled"],
+  ] as const) {
+    sub.status = state;
+    expect((await read()).status).toBe(status);
+  }
+});
