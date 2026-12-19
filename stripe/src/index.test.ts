@@ -271,7 +271,8 @@ test("signed renewal hints require live invoice, customer, price and period agre
   const line = {
     quantity: 1,
     amount: 100,
-    discount_amounts: [{ amount: 100 }],
+    currency: "usd",
+    discount_amounts: [] as { amount: number }[],
     period: { start: 10, end: 20 },
     parent: {
       subscription_item_details: {
@@ -287,6 +288,7 @@ test("signed renewal hints require live invoice, customer, price and period agre
     currency: "usd",
     status: "paid",
     amount_paid: 100,
+    amount_due: 100,
     total: 100,
     amount_remaining: 0,
     customer: "cus_a",
@@ -340,7 +342,8 @@ test("signed renewal hints require live invoice, customer, price and period agre
   line.parent.subscription_item_details.proration = true;
   await expect(read()).rejects.toThrow();
   line.parent.subscription_item_details.proration = false;
-  invoice.total = invoice.amount_paid = 0;
+  line.discount_amounts = [{ amount: 100 }];
+  invoice.total = invoice.amount_due = invoice.amount_paid = 0;
   expect((await read()).status).toBe("discounted");
   line.discount_amounts = [];
   await expect(read()).rejects.toThrow();
@@ -378,6 +381,8 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
     status: "paid",
     amount_remaining: 0,
     amount_paid: 1000,
+    total: 1000,
+    amount_due: 1000,
     customer: "cus",
     parent: { subscription_details: { subscription: "sub_a" } },
   };
@@ -436,6 +441,15 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
       const u = new URL(String(url)).pathname;
       if (u.endsWith("/create_preview")) {
         previews++;
+        if (price.unit_amount === 500) {
+          const renewal = line(500, price.id);
+          renewal.period = { start: end, end: end + 200 };
+          renewal.parent.subscription_item_details.proration = false;
+          return Response.json({
+            ...bill,
+            lines: { has_more: false, data: [renewal] },
+          });
+        }
         return Response.json(bill);
       }
       if (u.includes("/prices/")) return Response.json(price);
@@ -510,4 +524,293 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
   expect(writes[2]!.body.get("phases[1][items][0][price]")).toBe(price.id);
   expect(writes[2]!.body.get("end_behavior")).toBe("release");
   expect(writes[2]!.key).not.toBe(writes[1]!.key);
+});
+
+test("mapped renewal preserves named add-ons, taxes and discount identities across both phases", async () => {
+  const start = Math.floor(Date.now() / 1000) - 100,
+    end = start + 200;
+  const price = (id: string, unit_amount: number) => ({
+    id,
+    unit_amount,
+    active: true,
+    billing_scheme: "per_unit",
+    currency: "usd",
+    recurring: { usage_type: "licensed", interval: "month", interval_count: 1 },
+  });
+  const old = price("price_high", 1000),
+    next = price("price_low", 500),
+    addon = price("price_extra", 100);
+  const item = (id: string, p: typeof old, quantity: number) => ({
+    id,
+    price: p,
+    quantity,
+    current_period_start: start,
+    current_period_end: end,
+  });
+  const member = { ...item("si_plan", old, 1), discounts: ["di_member"] };
+  const extra = {
+    ...item("si_extra", addon, 2),
+    tax_rates: [{ id: "txr_extra" }],
+  };
+  const line = (
+    i: typeof member | typeof extra,
+    p: typeof old,
+    off: number,
+    amount: number,
+    behavior: string,
+  ) => ({
+    quantity: i.quantity,
+    currency: "usd",
+    amount: p.unit_amount * i.quantity,
+    discount_amounts: off ? [{ amount: off }] : [],
+    period: { start, end },
+    taxes: [{ tax_behavior: behavior, amount }],
+    parent: {
+      subscription_item_details: {
+        subscription: "sub_a",
+        subscription_item: i.id,
+        proration: false,
+      },
+    },
+    pricing: { price_details: { price: p.id } },
+  });
+  const invoice = {
+    id: "in_old",
+    status: "paid",
+    currency: "usd",
+    customer: "cus",
+    amount_remaining: 0,
+    total: 1100,
+    amount_due: 1100,
+    amount_paid: 1100,
+    parent: { subscription_details: { subscription: "sub_a" } },
+    total_taxes: [
+      { amount: 100, tax_behavior: "exclusive" },
+      { amount: 10, tax_behavior: "inclusive" },
+    ],
+    lines: {
+      has_more: false,
+      data: [
+        line(extra, addon, 0, 10, "inclusive"),
+        line(member, old, 200, 100, "exclusive"),
+      ],
+    },
+  };
+  const sub = {
+    id: "sub_a",
+    collection_method: "charge_automatically",
+    customer: "cus",
+    status: "active",
+    items: { has_more: false, data: [extra, member] },
+    default_tax_rates: [{ id: "txr_default" }],
+    latest_invoice: invoice,
+  };
+  const mapping = {
+    membershipItemId: member.id,
+    addOns: [
+      { name: "storage", itemId: extra.id, priceId: addon.id, quantity: 2 },
+    ],
+  };
+  const phase = {
+    start_date: start,
+    end_date: end,
+    default_tax_rates: sub.default_tax_rates,
+    items: [
+      { price: addon.id, quantity: 2, tax_rates: extra.tax_rates },
+      { price: old.id, quantity: 1, discounts: [{ discount: "di_member" }] },
+    ],
+  };
+  const schedule = { id: "sched_a", subscription: sub.id, phases: [phase] };
+  const preview = {
+    ...invoice,
+    amount_due: 200,
+    total: 200,
+    total_taxes: [{ amount: 10, tax_behavior: "inclusive" }],
+    lines: {
+      has_more: false,
+      data: [
+        line(extra, addon, 0, 10, "inclusive"),
+        line(member, next, 500, 0, "exclusive"),
+      ].map((l) => ({ ...l, period: { start: end, end: end + 200 } })),
+    },
+  };
+  let body = new URLSearchParams();
+  const config = {
+    secretKey: "sk_test",
+    webhookSecret: "whsec_test",
+    httpClient: Stripe.createFetchHttpClient(async (input, init) => {
+      const u = new URL(String(input)).pathname;
+      if (u.includes("/prices/")) return Response.json(next);
+      if (u.endsWith("/create_preview")) return Response.json(preview);
+      if (u.endsWith("/subscription_schedules")) return Response.json(schedule);
+      if (u.endsWith("/sched_a")) {
+        body = new URLSearchParams(String(init?.body));
+        return Response.json({
+          ...schedule,
+          phases: [
+            phase,
+            {
+              start_date: end,
+              items: [
+                { price: next.id, quantity: 1 },
+                { price: addon.id, quantity: 2 },
+              ],
+            },
+          ],
+        });
+      }
+      return Response.json(sub);
+    }),
+  };
+  await expect(
+    createStripePayment(config).readSubscription(sub.id),
+  ).rejects.toThrow();
+  const client = createStripePayment({
+    ...config,
+    membershipItems: () => mapping,
+  });
+  expect(await client.readSubscription(sub.id)).toMatchObject({
+    status: "paid",
+    renewal: {
+      amount: 1100,
+      membershipAmount: 900,
+      tax: 110,
+      exclusiveTax: 100,
+      discount: 200,
+    },
+  });
+  const r = {
+    changeId: crypto.randomUUID(),
+    subscriptionId: sub.id,
+    providerCustomerId: "cus",
+    oldPriceId: old.id,
+    priceId: next.id,
+    kind: "downgrade" as const,
+    start: start * 1000,
+    end: end * 1000,
+    effectiveAt: end * 1000,
+    invoiceId: invoice.id,
+  };
+  const q = await client.previewPlanChange(r);
+  expect(q).toMatchObject({
+    amount: 200,
+    membershipAmount: 0,
+    tax: 10,
+    discount: 500,
+  });
+  await expect(
+    client.submitPlanChange(r, { ...q, itemKey: "foreign" }),
+  ).rejects.toThrow();
+  await client.submitPlanChange(r, q);
+  for (const i of [0, 1]) {
+    const prefix = "phases[" + i + "]";
+    expect(body.get(prefix + "[items][0][price]")).toBe(addon.id);
+    expect(body.get(prefix + "[items][0][quantity]")).toBe("2");
+    expect(body.get(prefix + "[items][0][tax_rates][0]")).toBe("txr_extra");
+    expect(body.get(prefix + "[items][1][discounts][0][discount]")).toBe(
+      "di_member",
+    );
+    expect(body.get(prefix + "[default_tax_rates][0]")).toBe("txr_default");
+  }
+  extra.quantity = 3;
+  await expect(client.readSubscription(sub.id)).rejects.toThrow();
+  extra.quantity = 2;
+  invoice.lines.data[1]!.discount_amounts = [{ amount: 1000 }];
+  invoice.lines.data[1]!.taxes = [];
+  invoice.total_taxes.shift();
+  invoice.amount_paid = invoice.total = invoice.amount_due = 200;
+  expect(await client.readSubscription(sub.id)).toMatchObject({
+    status: "discounted",
+    renewal: { membershipAmount: 0, amount: 200 },
+  });
+  invoice.lines.has_more = true;
+  await expect(client.readSubscription(sub.id)).rejects.toThrow();
+});
+test("taxed prorations use embedded discounts once and require proof for zero charges", async () => {
+  const line = (id: string, amount: number, tax: number) => ({
+    amount,
+    quantity: 1,
+    currency: "usd",
+    period: { start: 12, end: 20 },
+    taxes: [{ amount: tax, tax_behavior: "exclusive" }],
+    pricing: { price_details: { price: id } },
+    parent: {
+      subscription_item_details: {
+        subscription: "sub_test",
+        subscription_item: "si_plan",
+        proration: true,
+      },
+    },
+  });
+  const invoice = {
+    id: "in_plan",
+    billing_reason: "subscription_update",
+    customer: "cus",
+    status: "paid",
+    amount_due: 550,
+    amount_paid: 550,
+    total: 550,
+    currency: "usd",
+    amount_remaining: 0,
+    automatic_tax: { enabled: true, status: "complete" },
+    parent: { subscription_details: { subscription: "sub_test" } },
+    total_taxes: [{ amount: 50, tax_behavior: "exclusive" }],
+    lines: {
+      has_more: false,
+      data: [line("price_a", -400, -40), line("price_b", 900, 90)],
+    },
+  };
+  const sub = {
+    id: "sub_test",
+    customer: "cus",
+    status: "active",
+    items: {
+      has_more: false,
+      data: [
+        {
+          id: "si_plan",
+          price: { id: "price_b", currency: "usd", recurring: {} },
+          quantity: 1,
+          current_period_start: 10,
+          current_period_end: 20,
+        },
+      ],
+    },
+    latest_invoice: invoice,
+  };
+  const client = createStripePayment({
+    secretKey: "sk_test",
+    webhookSecret: "whsec",
+    httpClient: Stripe.createFetchHttpClient(async () => Response.json(sub)),
+  });
+  const read = () => client.readSubscription(sub.id);
+  expect(await read()).toMatchObject({
+    status: "paid",
+    proration: { tax: 50, amount: 550 },
+  });
+  invoice.automatic_tax.status = "requires_location_inputs";
+  await expect(read()).rejects.toThrow();
+  invoice.automatic_tax.status = "complete";
+  invoice.total_taxes[0]!.amount = 60;
+  await expect(read()).rejects.toThrow();
+  invoice.amount_due =
+    invoice.amount_paid =
+    invoice.total =
+    invoice.total_taxes[0]!.amount =
+      0;
+  invoice.lines.data = [line("price_a", 0, 0), line("price_b", 0, 0)];
+  await expect(read()).rejects.toThrow();
+  Object.assign(invoice, {
+    discounts: [
+      {
+        start: 5,
+        subscription: "sub_test",
+        source: { coupon: { percent_off: 100 } },
+      },
+    ],
+  });
+  expect(await read()).toMatchObject({
+    status: "discounted",
+    proration: { membershipAmount: 0, amount: 0 },
+  });
 });

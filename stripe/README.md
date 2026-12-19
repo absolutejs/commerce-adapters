@@ -79,6 +79,32 @@ Route signed invoice and customer.subscription notifications to verifySubscripti
 
 ## Changing a recurring plan
 
-Use this adapter with Commerce beta.78 previewMembershipChange, confirmMembershipChange, reviewMembershipChange and reconcileMembership. Resolve credentials per installation. Keep all four operations server-side. The immediate path uses an invoice preview twice with the same proration timestamp, then requests always_invoice and pending_if_incomplete. The renewal path creates a schedule from the current subscription, keeps the current price through period end and releases after one lower-price phase. Pass the original change ID on retries.
+Use this adapter with Commerce beta.79 previewMembershipChange, confirmMembershipChange, reviewMembershipChange and reconcileMembership. Resolve credentials per installation. Keep all four operations server-side. The immediate path uses an invoice preview twice with the same proration timestamp, then requests always_invoice and pending_if_incomplete. The renewal path creates a schedule from the current subscription, keeps the current price through period end and releases after one lower-price phase. Pass the original change ID on retries.
 
-Use one fixed licensed unit, automatic collection, matching currency and cadence, and an uncomplicated paid subscription. Reject existing schedules, discounts, tax adjustments, outstanding pending updates and mixed invoices. A downgrade shows the next recurring base amount. An upgrade requires two opposite proration lines for the same item and exact period. Stripe can change between preview and submission. Serialize changes from other tools. Review discrepancies before granting access or attempting another change. If schedule creation succeeds but phase configuration fails, retry the same confirmation within the quote window. Otherwise inspect and release an unchanged orphan schedule in Stripe before reviewing the expired proposal. Never cancel the underlying subscription as cleanup.
+## Discounted memberships and add-ons in beta.22
+
+Upgrade Commerce to beta.79 with this adapter. One subscription grants one membership. For multiple items, supply an installation-specific server lookup. Map the membership by subscription item ID and every add-on by stable name, subscription item ID, price ID and quantity. Keep this mapping available for webhooks and recovery. Single-item subscriptions work without a mapping.
+
+```ts
+const stripe = createStripePayment({
+  secretKey,
+  webhookSecret,
+  membershipItems: (subscriptionId) => verifiedMappings.get(subscriptionId),
+});
+// Example entry in verifiedMappings
+verifiedMappings.set("sub_example", {
+  membershipItemId: "si_plan",
+  addOns: [
+    {
+      name: "storage",
+      itemId: "si_storage",
+      priceId: "price_storage",
+      quantity: 2,
+    },
+  ],
+});
+```
+
+Use distinct fixed licensed prices, one membership unit and matching currencies, billing windows and cadence. Both schedule phases retain add-on quantities, tax rates, automatic tax settings and existing discount IDs. Existing schedules, paginated or ambiguous item sets, unmapped lines, billing credits, unresolved tax and discounts that cannot be carried forward by ID require review. Keep changes serialized per subscription.
+
+An upgrade uses two opposite proration lines for the membership item. Stripe can embed discounts directly in the amounts. Never subtract them again. Zero totals need explicit discount evidence. A downgrade uses a Stripe renewal preview with proration disabled and the entire invoice as the customer ceiling. Check Commerce's migration guide for confirmation, settlement and review. If schedule creation succeeds but configuring its phases fails, retry the same confirmation within its window. Review any unfinished schedule in Stripe before releasing it. Do not cancel the subscription as cleanup.

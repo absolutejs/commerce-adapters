@@ -1,3 +1,14 @@
+import {
+  type ItemMap,
+  type Amount,
+  type Resolver,
+  requirePlan,
+  resolveItems,
+  prorationLines,
+  renewal,
+  sameAmount,
+  stripeRef,
+} from "./planInvoice";
 import type {
   Address,
   CheckoutSession,
@@ -16,6 +27,7 @@ import type {
 import Stripe from "stripe";
 
 export type StripeConfig = {
+  membershipItems?: (subscriptionId: string) => ItemMap | undefined;
   /** Host-owned HTTP transport, e.g. an egress-policy-backed fetch client. */
   httpClient?: NonNullable<
     ConstructorParameters<typeof Stripe>[1]
@@ -394,9 +406,6 @@ const readStripeSettlement = async (stripe: Stripe, reference: string) => {
 };
 
 /** Build a `PaymentProvider` backed by Stripe (stripe-node, Basil API). */
-function stripeRef(value: string | { id: string } | null | undefined) {
-  return typeof value === "string" ? value : value?.id;
-}
 type PlanRequest = {
   changeId: string;
   subscriptionId: string;
@@ -409,73 +418,26 @@ type PlanRequest = {
   effectiveAt: number;
   invoiceId: string;
 };
-type Amount = { amount: number; currency: string };
-function requirePlan(ok: unknown): asserts ok {
-  if (!ok)
-    throw Error("Review subscription plan, timing or price before changing it");
-}
-function prorationLines(
-  invoice: Stripe.Invoice,
-  subId: string,
-  item: Stripe.SubscriptionItem,
-  newPrice: string,
+async function inspectChange(
+  stripe: Stripe,
+  r: PlanRequest,
+  resolve: Resolver,
+  retry = false,
 ) {
-  const lines = invoice.lines.data;
-  const debit = lines.find((l) => l.amount > 0),
-    credit = lines.find((l) => l.amount < 0);
-  requirePlan(
-    !invoice.lines.has_more &&
-      lines.length === 2 &&
-      debit &&
-      credit &&
-      invoice.currency === item.price.currency &&
-      debit.amount + credit.amount === invoice.total &&
-      invoice.total > 0,
-  );
-  for (const l of lines) {
-    const d = l.parent?.subscription_item_details;
-    requirePlan(
-      d?.proration === true &&
-        d.subscription === subId &&
-        d.subscription_item === item.id &&
-        l.quantity === 1 &&
-        l.currency === invoice.currency &&
-        l.period.start === debit.period.start &&
-        l.period.end === item.current_period_end &&
-        !l.discount_amounts?.length,
-    );
-  }
-  const oldPriceId = stripeRef(credit.pricing?.price_details?.price);
-  requirePlan(
-    oldPriceId &&
-      oldPriceId !== newPrice &&
-      stripeRef(debit.pricing?.price_details?.price) === newPrice &&
-      debit.period.start >= item.current_period_start &&
-      debit.period.start < item.current_period_end,
-  );
-  return {
-    oldPriceId,
-    effectiveAt: debit.period.start * 1000,
-    amount: invoice.total,
-    currency: invoice.currency,
-  };
-}
-async function inspectChange(stripe: Stripe, r: PlanRequest, retry = false) {
   requirePlan(
     /^sub_[a-zA-Z0-9]+$/.test(r.subscriptionId) &&
       /^price_[a-zA-Z0-9]+$/.test(r.priceId) &&
       /^[a-f0-9-]{36}$/.test(r.changeId),
   );
   const sub = await stripe.subscriptions.retrieve(r.subscriptionId, {
-    expand: ["latest_invoice"],
+    expand: ["latest_invoice", "latest_invoice.discounts.source.coupon"],
   });
-  const item = sub.items.data[0],
+  const { item, itemKey } = resolveItems(sub, resolve),
     invoice = sub.latest_invoice;
   requirePlan(
     sub.id === r.subscriptionId &&
       stripeRef(sub.customer) === r.providerCustomerId &&
       item &&
-      sub.items.data.length === 1 &&
       !sub.items.has_more &&
       item.quantity === 1 &&
       sub.status === "active" &&
@@ -496,7 +458,8 @@ async function inspectChange(stripe: Stripe, r: PlanRequest, retry = false) {
       invoice.id === r.invoiceId &&
       invoice.status === "paid" &&
       invoice.amount_remaining === 0 &&
-      invoice.amount_paid > 0 &&
+      ((invoice.amount_paid > 0 && invoice.amount_paid === invoice.total) ||
+        (invoice.amount_paid === 0 && invoice.total === 0)) &&
       stripeRef(invoice.customer) === r.providerCustomerId &&
       stripeRef(invoice.parent?.subscription_details?.subscription) === sub.id,
   );
@@ -520,11 +483,7 @@ async function inspectChange(stripe: Stripe, r: PlanRequest, retry = false) {
       old.unit_amount,
   );
   requirePlan(
-    !sub.discounts?.length &&
-      !item.discounts?.length &&
-      !sub.automatic_tax?.enabled &&
-      !sub.default_tax_rates?.length &&
-      !item.tax_rates?.length &&
+    !sub.items.data.some((i) => i.price.id === r.priceId) &&
       !sub.billing_thresholds &&
       !item.billing_thresholds &&
       !sub.transfer_data &&
@@ -545,7 +504,19 @@ async function inspectChange(stripe: Stripe, r: PlanRequest, retry = false) {
       item,
       price,
       params,
-      quote: { amount: price.unit_amount, currency: price.currency },
+      quote: await (async () => {
+        const preview = await stripe.invoices.createPreview({
+          customer: r.providerCustomerId,
+          subscription: sub.id,
+          preview_mode: "next",
+          subscription_details: { items, proration_behavior: "none" },
+        });
+        requirePlan(
+          stripeRef(preview.customer) === r.providerCustomerId &&
+            preview.amount_due === preview.total,
+        );
+        return renewal(preview, sub, item, itemKey, r.priceId);
+      })(),
     };
   }
   requirePlan(
@@ -559,9 +530,13 @@ async function inspectChange(stripe: Stripe, r: PlanRequest, retry = false) {
   const preview = await stripe.invoices.createPreview({
     subscription: sub.id,
     customer: r.providerCustomerId,
+    expand: ["discounts.source.coupon"],
     subscription_details: params,
   });
-  const pr = prorationLines(preview, sub.id, item, r.priceId);
+  requirePlan(
+    !sub.automatic_tax?.enabled || preview.automatic_tax?.enabled === true,
+  );
+  const pr = prorationLines(preview, sub.id, item, r.priceId, itemKey);
   requirePlan(
     pr.oldPriceId === old.id &&
       pr.effectiveAt === r.effectiveAt &&
@@ -573,23 +548,34 @@ async function inspectChange(stripe: Stripe, r: PlanRequest, retry = false) {
     item,
     price,
     params,
-    quote: { amount: pr.amount, currency: pr.currency },
+    quote: amountOnly(pr),
   };
+}
+function amountOnly({
+  oldPriceId: _,
+  effectiveAt: __,
+  ...amount
+}: ReturnType<typeof prorationLines>): Amount {
+  return amount;
 }
 async function inspectSubmittedChange(
   stripe: Stripe,
   r: PlanRequest,
   q: Amount,
+  resolve: Resolver,
 ) {
   const sub = await stripe.subscriptions.retrieve(r.subscriptionId, {
-    expand: ["latest_invoice", "schedule"],
+    expand: [
+      "latest_invoice",
+      "latest_invoice.discounts.source.coupon",
+      "schedule",
+    ],
   });
-  const item = sub.items.data[0],
+  const { item, itemKey } = resolveItems(sub, resolve),
     invoice = sub.latest_invoice;
   requirePlan(
     sub.id === r.subscriptionId &&
       stripeRef(sub.customer) === r.providerCustomerId &&
-      sub.items.data.length === 1 &&
       !sub.items.has_more &&
       item?.quantity === 1 &&
       invoice &&
@@ -603,12 +589,14 @@ async function inspectSubmittedChange(
     invoice.billing_reason === "subscription_update" &&
     invoice.status !== "void"
   ) {
-    const pr = prorationLines(invoice, sub.id, item, r.priceId);
+    requirePlan(
+      !sub.automatic_tax?.enabled || invoice.automatic_tax?.enabled === true,
+    );
+    const pr = prorationLines(invoice, sub.id, item, r.priceId, itemKey);
     requirePlan(
       pr.oldPriceId === r.oldPriceId &&
         pr.effectiveAt === r.effectiveAt &&
-        pr.amount === q.amount &&
-        pr.currency === q.currency &&
+        sameAmount(pr, q) &&
         invoice.amount_due === q.amount,
     );
     return { reference: invoice.id };
@@ -623,9 +611,8 @@ async function inspectSubmittedChange(
     requirePlan(
       stripeRef(schedule.subscription) === r.subscriptionId &&
         phase &&
-        phase.items.length === 1 &&
-        phase.items[0]?.quantity === 1 &&
-        stripeRef(phase.items[0].price) === r.priceId &&
+        matchesPhase(phase, sub, item, r.priceId) &&
+        itemKey === q.itemKey &&
         schedule.metadata?.commerce_change === r.changeId,
     );
     return { reference: schedule.id };
@@ -640,18 +627,24 @@ async function inspectSubmittedChange(
   return { reference: null };
 }
 
-async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
+async function submitChange(
+  stripe: Stripe,
+  r: PlanRequest,
+  approved: Amount,
+  resolve: Resolver,
+) {
   const { sub, item, price, params, quote } = await inspectChange(
     stripe,
     r,
+    resolve,
     true,
   );
   requirePlan(
-    quote.amount === approved.amount &&
-      quote.currency === approved.currency &&
+    sameAmount(quote, approved) &&
       Date.now() < r.end &&
       (r.kind !== "upgrade" || Date.now() - r.effectiveAt < 300000),
   );
+  const itemKey = quote.itemKey;
   const token = "commerce-plan-" + r.changeId;
   if (r.kind === "upgrade") {
     const result = await stripe.subscriptions.update(
@@ -659,7 +652,7 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
       {
         ...params,
         payment_behavior: "pending_if_incomplete",
-        expand: ["latest_invoice"],
+        expand: ["latest_invoice", "latest_invoice.discounts.source.coupon"],
       },
       { idempotencyKey: token },
     );
@@ -674,12 +667,14 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
           sub.id &&
         invoice.amount_due === approved.amount,
     );
-    const pr = prorationLines(invoice, sub.id, item, r.priceId);
+    requirePlan(
+      !sub.automatic_tax?.enabled || invoice.automatic_tax?.enabled === true,
+    );
+    const pr = prorationLines(invoice, sub.id, item, r.priceId, itemKey);
     requirePlan(
       pr.oldPriceId === r.oldPriceId &&
         pr.effectiveAt === r.effectiveAt &&
-        pr.amount === approved.amount &&
-        pr.currency === approved.currency,
+        sameAmount(pr, approved),
     );
     return { reference: invoice.id };
   }
@@ -693,8 +688,6 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
       (!sub.schedule || stripeRef(sub.schedule) === schedule.id) &&
       schedule.phases.length === 1 &&
       phase &&
-      phase.items.length === 1 &&
-      stripeRef(phase.items[0]?.price) === item.price.id &&
       phase.start_date * 1000 === r.start &&
       phase.end_date * 1000 === r.end &&
       price.recurring,
@@ -703,19 +696,59 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
     !phase.add_invoice_items?.length &&
       !phase.transfer_data &&
       !phase.on_behalf_of &&
-      !phase.discounts?.length &&
-      !phase.automatic_tax?.enabled &&
       !phase.billing_thresholds &&
-      !phase.default_tax_rates?.length &&
       !phase.application_fee_percent &&
       (!phase.trial_end || phase.trial_end <= phase.start_date) &&
       (!phase.collection_method ||
         phase.collection_method === "charge_automatically") &&
-      !phase.items[0]?.discounts?.length &&
-      !phase.items[0]?.tax_rates?.length &&
-      !phase.items[0]?.billing_thresholds,
+      phase.items.length === sub.items.data.length,
   );
+  const phases = phase.items.map((x) => {
+    const current = sub.items.data.find(
+      (i) => i.price.id === stripeRef(x.price),
+    );
+    requirePlan(
+      current && current.quantity === x.quantity && !x.billing_thresholds,
+    );
+    const settings = {
+      quantity: current.quantity,
+      metadata: x.metadata ?? {},
+      ...reuseDiscounts(current.discounts, x.discounts),
+      ...reuseRates(current.tax_rates, x.tax_rates),
+    };
+    return {
+      current: { ...settings, price: current.price.id },
+      next: {
+        ...settings,
+        price: current.id === item.id ? price.id : current.price.id,
+      },
+    };
+  });
+  requirePlan(
+    new Set(phases.map((x) => x.current.price)).size === phases.length &&
+      !!phase.automatic_tax?.enabled === !!sub.automatic_tax?.enabled,
+  );
+  const liability = phase.automatic_tax?.liability;
+  const account = stripeRef(liability?.account);
+  requirePlan(liability?.type !== "account" || account);
   const keep = {
+    ...reuseDiscounts(sub.discounts, phase.discounts),
+    ...reuseRates(sub.default_tax_rates, phase.default_tax_rates, true),
+    ...(phase.automatic_tax?.enabled
+      ? {
+          automatic_tax: {
+            enabled: true,
+            ...(liability
+              ? {
+                  liability: {
+                    type: liability.type,
+                    ...(account ? { account } : {}),
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
     ...(phase.description ? { description: phase.description } : {}),
     ...(phase.default_payment_method
       ? { default_payment_method: stripeRef(phase.default_payment_method) }
@@ -723,8 +756,8 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
     ...(phase.metadata ? { metadata: phase.metadata } : {}),
     collection_method: "charge_automatically" as const,
     currency: price.currency,
+    proration_behavior: "none" as const,
   };
-  const itemMetadata = phase.items[0]?.metadata ?? {};
   const result = await stripe.subscriptionSchedules.update(
     schedule.id,
     {
@@ -736,10 +769,7 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
           ...keep,
           start_date: phase.start_date,
           end_date: phase.end_date,
-          items: [
-            { price: item.price.id, quantity: 1, metadata: itemMetadata },
-          ],
-          proration_behavior: "none",
+          items: phases.map((x) => x.current),
         },
         {
           ...keep,
@@ -748,8 +778,7 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
             interval: price.recurring.interval,
             interval_count: price.recurring.interval_count,
           },
-          items: [{ price: price.id, quantity: 1, metadata: itemMetadata }],
-          proration_behavior: "none",
+          items: phases.map((x) => x.next),
         },
       ],
     },
@@ -759,23 +788,71 @@ async function submitChange(stripe: Stripe, r: PlanRequest, approved: Amount) {
     result.id === schedule.id &&
       result.phases.length === 2 &&
       result.phases[1]?.start_date === phase.end_date &&
-      stripeRef(result.phases[1].items[0]?.price) === price.id,
+      matchesPhase(result.phases[1], sub, item, r.priceId),
   );
   return { reference: result.id };
 }
-
-async function readStripeSubscription(stripe: Stripe, id: string) {
+function reuseDiscounts(
+  live: (string | Stripe.Discount)[] | undefined,
+  phase: { discount: string | Stripe.Discount | null }[] | undefined,
+) {
+  const ids = (live ?? []).map((d) => stripeRef(d));
+  requirePlan(
+    ids.length === (phase?.length ?? 0) &&
+      ids.every((id, i) => id && id === stripeRef(phase?.[i]?.discount)),
+  );
+  return ids.length
+    ? { discounts: ids.map((discount) => ({ discount: discount! })) }
+    : {};
+}
+function reuseRates(
+  live: Stripe.TaxRate[] | null | undefined,
+  phase: Stripe.TaxRate[] | undefined | null,
+  defaults = false,
+) {
+  const ids = (live ?? []).map((r) => r.id);
+  requirePlan(
+    ids.length === (phase?.length ?? 0) &&
+      ids.every((id) => phase?.some((r) => r.id === id)),
+  );
+  return !ids.length
+    ? {}
+    : defaults
+      ? { default_tax_rates: ids }
+      : { tax_rates: ids };
+}
+function matchesPhase(
+  phase: Stripe.SubscriptionSchedule.Phase,
+  sub: Stripe.Subscription,
+  item: Stripe.SubscriptionItem,
+  target: string,
+) {
+  return (
+    phase.items.length === sub.items.data.length &&
+    sub.items.data.every((i) =>
+      phase.items.some(
+        (p) =>
+          stripeRef(p.price) === (i.id === item.id ? target : i.price.id) &&
+          p.quantity === i.quantity,
+      ),
+    )
+  );
+}
+async function readStripeSubscription(
+  stripe: Stripe,
+  id: string,
+  resolve: Resolver,
+) {
   if (!/^sub_[a-zA-Z0-9]+$/.test(id)) throw Error("Invalid subscription");
   const sub = await stripe.subscriptions.retrieve(id, {
-    expand: ["latest_invoice"],
+    expand: ["latest_invoice", "latest_invoice.discounts.source.coupon"],
   });
-  const item = sub.items.data[0];
+  const { item, itemKey } = resolveItems(sub, resolve);
   const customer = stripeRef(sub.customer);
   if (
     sub.id !== id ||
     !customer ||
     sub.items.has_more ||
-    sub.items.data.length !== 1 ||
     !item?.price?.recurring ||
     item.quantity !== 1
   )
@@ -819,11 +896,16 @@ async function readStripeSubscription(stripe: Stripe, id: string) {
     stripeRef(invoice.parent?.subscription_details?.subscription) !== id ||
     invoice.lines.has_more ||
     invoice.amount_remaining !== 0 ||
+    (sub.automatic_tax?.enabled && !invoice.automatic_tax?.enabled) ||
     invoice.amount_paid_off_stripe
   )
     throw Error("Review subscription invoice");
-  if (invoice.lines.data.length === 2) {
-    const proration = prorationLines(invoice, id, item, item.price.id);
+  if (
+    invoice.lines.data.some(
+      (l) => l.parent?.subscription_item_details?.proration,
+    )
+  ) {
+    const proration = prorationLines(invoice, id, item, item.price.id, itemKey);
     requirePlan(
       invoice.billing_reason === "subscription_update" &&
         invoice.amount_paid === invoice.total &&
@@ -831,47 +913,24 @@ async function readStripeSubscription(stripe: Stripe, id: string) {
     );
     return {
       ...base,
-      status: "paid",
+      status: invoice.total === 0 ? "discounted" : "paid",
       start: item.current_period_start * 1000,
       end: item.current_period_end * 1000,
       invoiceId: invoice.id,
       proration,
     } as const;
   }
-  requirePlan(invoice.lines.data.length === 1);
-  const line = invoice.lines.data[0];
-  const details = line?.parent?.subscription_item_details;
-  if (
-    !line ||
-    !details ||
-    details.proration !== false ||
-    details.subscription !== id ||
-    details.subscription_item !== item.id ||
-    stripeRef(line.pricing?.price_details?.price) !== item.price.id ||
-    line.quantity !== 1 ||
-    line.period.start !== item.current_period_start ||
-    line.period.end !== item.current_period_end ||
-    line.amount <= 0 ||
-    invoice.currency !== item.price.currency
-  )
-    throw Error("Review subscription period");
-  const period = {
+  const amounts = renewal(invoice, sub, item, itemKey);
+  requirePlan(invoice.amount_paid === invoice.total);
+  return {
     ...base,
     scheduleId: stripeRef(sub.schedule) ?? null,
-    renewal: { amount: invoice.total, currency: invoice.currency },
-    start: line.period.start * 1000,
-    end: line.period.end * 1000,
+    renewal: amounts,
+    start: item.current_period_start * 1000,
+    end: item.current_period_end * 1000,
     invoiceId: invoice.id,
-  };
-  if (invoice.amount_paid > 0 && invoice.total > 0)
-    return { ...period, status: "paid" } as const;
-  if (
-    invoice.amount_paid === 0 &&
-    invoice.total === 0 &&
-    line.discount_amounts?.reduce((sum, d) => sum + d.amount, 0) === line.amount
-  )
-    return { ...period, status: "discounted" } as const;
-  throw Error("Review subscription funding");
+    status: amounts.membershipAmount === 0 ? "discounted" : "paid",
+  } as const;
 }
 
 export const createStripePayment = (
@@ -1200,12 +1259,13 @@ export const createStripePayment = (
   return {
     createCheckout,
     inspectPlanChange: (request, approved) =>
-      inspectSubmittedChange(stripe, request, approved),
+      inspectSubmittedChange(stripe, request, approved, config.membershipItems),
     previewPlanChange: async (request) =>
-      (await inspectChange(stripe, request)).quote,
+      (await inspectChange(stripe, request, config.membershipItems)).quote,
     submitPlanChange: (request, approved) =>
-      submitChange(stripe, request, approved),
-    readSubscription: (id) => readStripeSubscription(stripe, id),
+      submitChange(stripe, request, approved, config.membershipItems),
+    readSubscription: (id) =>
+      readStripeSubscription(stripe, id, config.membershipItems),
     async verifySubscriptionEvent(payload, signature) {
       const event = await constructStripeWebhookEvent(
         payload,

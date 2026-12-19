@@ -5,6 +5,24 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Use Commerce beta.79 and provide membershipItems for subscriptions with add-ons",
+						"manual": true
+					},
+					"summary": "Verify discounted and taxed membership invoices and preserve mapped add-ons",
+					"symbols": [
+						"StripeConfig",
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.25.1-beta.22"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Preview and submit paid plan upgrades and schedule renewal downgrades",
 					"symbols": [
