@@ -138,6 +138,7 @@ export function renewalControls(stripe: Stripe, resolve: Resolver) {
         stripeRef(inv.customer) === r.providerCustomerId &&
         inv.currency === r.currency &&
         typeof inv.auto_advance === "boolean" &&
+        typeof inv.attempted === "boolean" &&
         (inv.auto_advance || inv.status === "paid" || !inv.attempted) &&
         !inv.amount_paid_off_stripe,
     );
@@ -158,6 +159,9 @@ export function renewalControls(stripe: Stripe, resolve: Resolver) {
       status: inv.status,
       failed: sub.status === "past_due",
       automatic: inv.auto_advance,
+      ...(inv.status === "open" && !inv.attempted && inv.auto_advance
+        ? { paymentPending: true }
+        : {}),
     };
   }
   async function advanceRenewal(
@@ -172,7 +176,7 @@ export function renewalControls(stripe: Stripe, resolve: Resolver) {
         fresh.start === s.start &&
         fresh.end === s.end &&
         sameAmount(fresh, s) &&
-        fresh.automatic === false,
+        (fresh.automatic === false || fresh.paymentPending === true),
     );
     const options = {
       idempotencyKey: "commerce-" + step + "-" + r.guardId + "-" + s.invoiceId,
@@ -186,11 +190,46 @@ export function renewalControls(stripe: Stripe, resolve: Resolver) {
       );
     } else {
       requirePlan(step === "release" && fresh.status === "open");
-      await stripe.invoices.update(
-        s.invoiceId,
-        { auto_advance: true },
-        options,
+      if (!fresh.automatic)
+        await stripe.invoices.update(
+          s.invoiceId,
+          { auto_advance: true },
+          options,
+        );
+      // A paused subscription can leave an unattempted open invoice even
+      // after enabling advancement. Verify again before its first attempt.
+      const armed = await inspectRenewal(r);
+      requirePlan(
+        armed &&
+          armed.invoiceId === s.invoiceId &&
+          armed.start === s.start &&
+          armed.end === s.end &&
+          sameAmount(armed, s),
       );
+      if (!armed.paymentPending) return;
+      try {
+        await stripe.invoices.pay(
+          s.invoiceId,
+          { off_session: true },
+          { idempotencyKey: "commerce-pay-" + r.guardId + "-" + s.invoiceId },
+        );
+      } catch (error) {
+        // Accept a decline only after a fresh read proves Stripe owns retries.
+        const after = await inspectRenewal(r);
+        if (
+          !after ||
+          after.invoiceId !== s.invoiceId ||
+          !sameAmount(after, s) ||
+          !(
+            after.status === "paid" ||
+            (after.status === "open" &&
+              after.automatic &&
+              !after.paymentPending &&
+              after.failed)
+          )
+        )
+          throw error;
+      }
     }
   }
   return { armRenewals, restoreRenewals, inspectRenewal, advanceRenewal };

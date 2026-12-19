@@ -903,6 +903,8 @@ test("renewal enrollment and invoice-only release recheck held totals", async ()
         }
         if (path.endsWith("/finalize"))
           Object.assign(sub.latest_invoice, { status: "open" });
+        else if (path.endsWith("/pay"))
+          Object.assign(sub.latest_invoice, { attempted: true });
         else Object.assign(sub.latest_invoice, { auto_advance: true });
         return Response.json(sub.latest_invoice);
       }
@@ -956,6 +958,7 @@ test("renewal enrollment and invoice-only release recheck held totals", async ()
     };
     const inv = {
       id: "in_new",
+      attempted: false,
       billing_reason: "subscription_cycle",
       collection_method: "charge_automatically",
       status: "draft",
@@ -974,6 +977,9 @@ test("renewal enrollment and invoice-only release recheck held totals", async ()
     await expect(stripe.inspectRenewal(cycle)).rejects.toThrow();
     inv.auto_advance = false;
     const draft = (await stripe.inspectRenewal(cycle))!;
+    Object.assign(inv, { attempted: undefined });
+    await expect(stripe.inspectRenewal(cycle)).rejects.toThrow();
+    inv.attempted = false;
     const automatic: boolean = draft.automatic;
     expect(automatic).toBe(false);
     await expect(
@@ -999,8 +1005,10 @@ test("renewal enrollment and invoice-only release recheck held totals", async ()
     sub.pause_collection = null;
     await stripe.restoreRenewals(bind);
     await stripe.advanceRenewal(cycle, final, "release");
-    expect(writes.at(-1)!.body.get("auto_advance")).toBe("true");
-    expect(writes.at(-1)!.path).toEndWith("/invoices/in_new");
+    expect(writes.at(-1)!.body.get("off_session")).toBe("true");
+    expect(writes.at(-1)!.path).toEndWith("/invoices/in_new/pay");
+    expect(writes.at(-2)!.body.get("auto_advance")).toBe("true");
+    expect(writes.at(-2)!.path).toEndWith("/invoices/in_new");
     expect(writes.at(-1)!.key).toContain("in_new");
     expect(sub.pause_collection).toMatchObject({ behavior: "keep_as_draft" });
     await expect(

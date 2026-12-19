@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "Initiate the first approved payment under a draft hold and leave retries to Stripe",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.25.1-beta.25"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "Require an explicit invoice collection state for Commerce renewal checks",
 					"symbols": [
 						"createStripePayment"

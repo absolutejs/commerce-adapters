@@ -109,12 +109,22 @@ Use distinct fixed licensed prices, one membership unit and matching currencies,
 
 An upgrade uses two opposite proration lines for the membership item. Stripe can embed discounts directly in the amounts. Never subtract them again. Zero totals need explicit discount evidence. A downgrade uses a Stripe renewal preview with proration disabled and the entire invoice as the customer ceiling. Check Commerce's migration guide for confirmation, settlement and review. If schedule creation succeeds but configuring its phases fails, retry the same confirmation within its window. Review any unfinished schedule in Stripe before releasing it. Do not cancel the subscription as cleanup.
 
-## Guarded renewals in beta.24
+## Guarded renewals in beta.25
 
-Use beta.24 or newer with Commerce beta.80. An invoice without an explicit auto_advance state requires review.
+Pair beta.25 with Commerce beta.81. Stop old workers before upgrading and inspect previously released but unattempted invoices privately. An invoice without an explicit auto_advance state requires review.
 
-Use Commerce beta.80. Resolve the adapter for the original installation. Only trusted server code should hold this capability. Commerce calls armRenewals during binding or explicit migration. The adapter checks customer, subscription, current plan, currency, collection mode, existing invoices and ownership. It records the membership ID in subscription metadata and sets pause_collection to keep_as_draft indefinitely. This affects future invoices. Resolve any earlier draft or open invoices separately.
+Resolve the adapter for the original installation. Only trusted server code should hold this capability. Commerce calls armRenewals during binding or explicit migration. The adapter checks customer, subscription, current plan, currency, collection mode, existing invoices and ownership. It records the membership ID in subscription metadata and sets pause_collection to keep_as_draft indefinitely. This affects future invoices. Resolve any earlier draft or open invoices separately.
 
-A scheduled Commerce worker is mandatory. Do not depend on subscription webhooks for draft delivery. The adapter validates the current invoice, mapping and period, then finalizes with auto_advance disabled. After Commerce accepts the final amount the adapter enables auto_advance only for that open invoice. It never calls pay directly. Inspect Stripe failures and customer authentication requirements. Verify this lifecycle with your Stripe account and test clock before enabling live traffic. Other integrations, manual Dashboard actions and customer balance applications at finalization are outside this guard. Disable competing invoice automation.
+A scheduled Commerce worker is mandatory. Do not depend on subscription webhooks for draft delivery. The adapter validates the current invoice, mapping and period, then finalizes with auto_advance disabled. After Commerce accepts the final amount the adapter enables auto_advance only for that open invoice. It then rechecks the exact invoice and makes the first off-session payment using an invoice-specific idempotency key. Stripe handles subsequent retries. Review successful authentication and actual payment status before enabling access. Inspect Stripe failures and customer authentication requirements. Verify this lifecycle with your Stripe account and test clock before enabling live traffic. Other integrations, manual Dashboard actions and customer balance applications at finalization are outside this guard. Disable competing invoice automation.
 
 Upgrades require an audited window with 24 hours or more remaining. The adapter rejects outstanding invoices, removes the hold for the approved update and restores it in finally. The Commerce worker recovers expired windows. An outage during an open window can leave collection unpaused until recovery. Alert on worker delays and check Stripe directly if a window cannot be closed. Never treat an upgrade submission reference as proof of payment.
+
+### Sandbox checks
+
+In a dedicated Stripe sandbox set STRIPE_TEST_KEY to a test secret with billing and test clock permissions. Run these commands from the adapter source directory. Each creates temporary Stripe resources, can emit test webhooks and deletes its clock and archives catalog fixtures on exit. Inspect the sandbox after a forced shutdown. Enable retries in the sandbox for the decline case.
+
+```sh
+bun scripts/renewal-clock.ts
+bun scripts/renewal-clock.ts --changes
+bun scripts/renewal-clock.ts --recovery
+```
