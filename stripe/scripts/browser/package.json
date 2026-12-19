@@ -1,0 +1,12 @@
+{
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@absolutejs/commerce": "0.40.1-beta.82",
+    "@absolutejs/commerce-stripe": "0.25.1-beta.26",
+    "drizzle-orm": "1.0.0-rc.6",
+    "@electric-sql/pglite": "0.3.16",
+    "stripe": "22.3.2",
+    "playwright": "1.57.0"
+  }
+}

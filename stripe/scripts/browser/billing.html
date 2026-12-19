@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="referrer" content="no-referrer" />
+<title>Membership card sandbox</title>
+<style>
+  body {
+    font: 16px system-ui;
+    margin: 30px;
+  }
+  main {
+    width: 470px;
+  }
+  aside {
+    position: fixed;
+    left: 550px;
+    top: 40px;
+  }
+  button {
+    font: inherit;
+    padding: 12px 24px;
+  }
+</style>
+<main></main>
+<aside>
+  <strong>Stripe test mode</strong>
+  <p>Membership card</p>
+  <button disabled data-submits="0">Save test card</button>
+  <p role="status"></p>
+</aside>
+<script type="module">
+  import { mountMembershipCard, takeMembershipCardReturn } from "/element.js";
+  const redirect = new URL(location.href).searchParams.has("setup_intent");
+  const returned = takeMembershipCardReturn();
+  const button = document.querySelector("button");
+  const state = (value) => {
+    document.querySelector("[role=status]").textContent = value;
+  };
+  async function finish(id) {
+    if (id !== sessionStorage.action) throw Error("Unexpected return");
+    await window.applyCard(id);
+    sessionStorage.removeItem("action");
+    state("saved");
+  }
+  async function init() {
+    if (redirect && !returned) throw Error("Missing return action");
+    if (returned || sessionStorage.action) {
+      await finish(returned || sessionStorage.action);
+      return;
+    }
+    const config = await window.startCard();
+    const script = document.createElement("script");
+    await new Promise((resolve, reject) => {
+      script.onload = resolve;
+      script.onerror = reject;
+      script.src = "https://js.stripe.com/clover/stripe.js";
+      document.head.append(script);
+    });
+    const stripe = Stripe(config.publishable);
+    const card = mountMembershipCard({
+      container: document.querySelector("main"),
+      setup: config.setup,
+      returnUrl: "/billing",
+      stripe: {
+        elements: (opts) => stripe.elements(opts),
+        confirmSetup: async (opts) => {
+          sessionStorage.action = config.setup.actionId;
+          // Exercise Stripe's full redirect even when it can finish 3DS in a frame.
+          const result = await stripe.confirmSetup(
+            config.redirect ? { ...opts, redirect: "always" } : opts,
+          );
+          if (result.error) {
+            sessionStorage.removeItem("action");
+            state("rejected");
+          }
+          return result;
+        },
+      },
+      finish,
+    });
+    button.onclick = async () => {
+      button.dataset.submits = String(Number(button.dataset.submits) + 1);
+      button.disabled = true;
+      state("submitting");
+      try {
+        await card.submit();
+      } catch {
+        if (sessionStorage.action) state("interrupted");
+        else button.disabled = false;
+      }
+    };
+    button.disabled = false;
+    state("ready");
+  }
+  init().catch(() => state("error"));
+</script>

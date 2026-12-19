@@ -161,3 +161,19 @@ Here api is your authenticated application client. Its methods must throw on uns
 The adapter checks the live SetupIntent, metadata, customer, attached card, subscription, price, item mapping and guard. It updates only the subscription default. Stripe attaches the method to its customer. The adapter leaves the customer-wide default, other subscriptions and existing cards alone. Stripe manages payment retries. Changing a card does not by itself restore access or pay an invoice.
 
 Run `bun scripts/renewal-clock.ts --self-service` in the test environment above for card setup, cross-action rejection and cancellation checks. The default clock suite also verifies a declined renewal followed by a subscription-specific card replacement and Stripe retry.
+
+## Verify the hosted Payment Element
+
+Run the opt-in [browser regression suite](./scripts/browser) against a **dedicated Stripe sandbox** with matching test keys. This creates subscriptions and can trigger test webhooks. The suite refuses live keys. Ordinary package builds and CI do not contact Stripe through this suite.
+
+From the adapter checkout, provide STRIPE_TEST_KEY and STRIPE_TEST_PUBLISHABLE_KEY through the environment. Use Node 22 or later, Bun 1.4.2 and Chromium. Set CHROME_BIN to a local Chrome executable or install Chromium for Playwright.
+
+```sh
+cd stripe/scripts/browser
+bun install --frozen-lockfile --ignore-scripts --omit=optional --omit=peer
+node runner.mjs
+```
+
+Use `node runner.mjs --headed` to observe the flow. The private fixture pins published versions in its own package.json and bun.lock. Update both to test a new release. It uses the real Payment Element, a local loopback page and an in-memory PostgreSQL database. It exercises a decline and retry, response loss after Commerce commits, a page refresh, Stripe test authentication and redirect recovery. The redirect case explicitly requests a full Stripe.js return so the page must consume and remove the setup parameters. The shipped helper normally requests redirects only when required.
+
+Keep Save clear of the resizing payment form. The fixture checks that the submit handler actually runs before waiting for confirmation. It verifies the SetupIntent and subscription against Stripe and checks a second subscription and the customer default after each change. It deletes the test clock and archives the test price and product in cleanup. After a forced shutdown inspect the sandbox for leftover Commerce browser fixtures. Repeat the flow on your own HTTPS origin to verify your authentication, routing and cookie settings.
