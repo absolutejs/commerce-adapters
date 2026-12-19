@@ -1,4 +1,9 @@
-import { renewalControls, heldBy, withUpgradeWindow } from "./renewals";
+import {
+  membershipControls,
+  renewalControls,
+  heldBy,
+  withUpgradeWindow,
+} from "./renewals";
 import {
   type ItemMap,
   type Amount,
@@ -954,6 +959,7 @@ async function readStripeSubscription(
 export const createStripePayment = (
   config: StripeConfig,
 ): PaymentProvider &
+  ReturnType<typeof membershipControls> &
   ReturnType<typeof renewalControls> & {
     inspectPlanChange: (
       request: PlanRequest,
@@ -1276,6 +1282,7 @@ export const createStripePayment = (
   };
 
   return {
+    ...membershipControls(stripe, config.membershipItems),
     ...renewalControls(stripe, config.membershipItems),
     createCheckout,
     inspectPlanChange: (request, approved) =>

@@ -128,3 +128,36 @@ bun scripts/renewal-clock.ts
 bun scripts/renewal-clock.ts --changes
 bun scripts/renewal-clock.ts --recovery
 ```
+
+## Embedded membership cards in beta.26
+
+Pair with Commerce beta.82. Use the [self-service server](https://github.com/absolutejs/commerce#membership-self-service-in-beta82) to issue and finish card setups. Import the browser helper from the dedicated element entry point. Pass an initialized Stripe.js instance for the same installation. This works with a DOM container in any frontend framework.
+
+```ts
+import {
+  mountMembershipCard,
+  takeMembershipCardReturn,
+} from "@absolutejs/commerce-stripe/element";
+
+// On the return page, before analytics or third-party scripts
+const returned = takeMembershipCardReturn();
+if (returned) await api.finishCard(returned);
+
+// After explicit consent to save this card for future subscription payments
+const setup = await api.beginCard({ version: summary.version, consent: true });
+const card = mountMembershipCard({
+  stripe,
+  setup,
+  container,
+  returnUrl: "/account/billing",
+  finish: (actionId) => api.finishCard(actionId),
+});
+// Await card.submit() from the submit handler.
+// Call card.destroy() on unmount.
+```
+
+Here api is your authenticated application client. Its methods must throw on unsuccessful HTTP responses. Awaiting submit covers both Stripe confirmation and server application. After a network failure in finish, retry submit on the same mounted form or retry finishCard with the action ID. The helper rejects overlapping submissions and strips setup parameters on return. Use a fixed, same-origin HTTPS return route, exclude its query string from logs, and set a no-referrer policy. Keep client secrets in memory and out of logs, caches, storage and application URLs. Never collect raw card data yourself.
+
+The adapter checks the live SetupIntent, metadata, customer, attached card, subscription, price, item mapping and guard. It updates only the subscription default. Stripe attaches the method to its customer. The adapter leaves the customer-wide default, other subscriptions and existing cards alone. Stripe manages payment retries. Changing a card does not by itself restore access or pay an invoice.
+
+Run `bun scripts/renewal-clock.ts --self-service` in the test environment above for card setup, cross-action rejection and cancellation checks. The default clock suite also verifies a declined renewal followed by a subscription-specific card replacement and Stripe retry.

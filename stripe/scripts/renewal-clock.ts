@@ -69,7 +69,53 @@ try {
     assert.equal(proof.status, trial ? "trial" : "paid");
     return { ...identity, start: armed.from };
   }
-  if (process.argv.includes("--recovery")) {
+  if (process.argv.includes("--self-service")) {
+    const member = await fixture();
+    const r = { ...member, actionId: crypto.randomUUID(), end: member.start };
+    assert.equal(await adapter.inspectMembershipCancellation(r), null);
+    const setup = await adapter.startMembershipCard(r);
+    await assert.rejects(adapter.verifyMembershipCard(r, setup.setupId));
+    const intent = await api.setupIntents.confirm(setup.setupId, {
+      payment_method: "pm_card_mastercard",
+    });
+    assert.equal(intent.status, "succeeded");
+    await assert.rejects(
+      adapter.applyMembershipCard(
+        { ...r, actionId: crypto.randomUUID() },
+        setup.setupId,
+      ),
+    );
+    await adapter.verifyMembershipCard(r, setup.setupId);
+    await adapter.applyMembershipCard(r, setup.setupId);
+    await adapter.applyMembershipCard(r, setup.setupId);
+    const customer = await api.customers.retrieve(r.providerCustomerId);
+    assert(
+      !customer.deleted &&
+        customer.invoice_settings.default_payment_method !==
+          intent.payment_method,
+    );
+    assert.equal(
+      (await api.subscriptions.retrieve(r.subscriptionId))
+        .default_payment_method,
+      intent.payment_method,
+    );
+    console.log("Verified setup and subscription-only card replacement");
+    for (const mode of ["period_end", "resume", "now"] as const) {
+      await adapter.changeMembershipCancellation(
+        { ...r, actionId: crypto.randomUUID() },
+        mode,
+      );
+      const proof = await adapter.readSubscription(r.subscriptionId);
+      if (mode === "now") assert.equal(proof.status, "cancelled");
+      else assert.equal(proof.cancelAt, mode === "resume" ? null : r.end);
+    }
+    const invoices = await api.invoices.list({
+      subscription: r.subscriptionId,
+    });
+    assert.equal(invoices.data.length, 1);
+    assert.equal(invoices.data[0]?.amount_paid, 1000);
+    console.log("Verified period end, resume and immediate cancellation");
+  } else if (process.argv.includes("--recovery")) {
     const cancel = await fixture(),
       crash = await fixture();
     await api.subscriptions.update(cancel.subscriptionId, {
@@ -213,12 +259,28 @@ try {
             failed.attempt_count === 1 &&
             failed.auto_advance,
         );
-        const replacement = await api.paymentMethods.attach("pm_card_visa", {
-          customer: cycle.providerCustomerId,
+        const binding = {
+          ...cycle,
+          end: cycle.start,
+          actionId: crypto.randomUUID(),
+        };
+        assert.equal(
+          await adapter.inspectMembershipCancellation(binding),
+          "invoice",
+        );
+        const setup = await adapter.startMembershipCard(binding);
+        const intent = await api.setupIntents.confirm(setup.setupId, {
+          payment_method: "pm_card_visa",
         });
-        await api.customers.update(cycle.providerCustomerId, {
-          invoice_settings: { default_payment_method: replacement.id },
-        });
+        assert.equal(intent.status, "succeeded");
+        await adapter.verifyMembershipCard(binding, setup.setupId);
+        await adapter.applyMembershipCard(binding, setup.setupId);
+        const customer = await api.customers.retrieve(cycle.providerCustomerId);
+        assert(
+          !customer.deleted &&
+            customer.invoice_settings.default_payment_method === card.id,
+        );
+        console.log("Replaced only the delinquent subscription card");
         await advance(
           Math.max(start + 604800 + 10810, failed.next_payment_attempt + 3600),
         );
