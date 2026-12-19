@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-stripe",
-  "version": "0.25.1-beta.22",
+  "version": "0.25.1-beta.23",
   "description": "Stripe payment + checkout adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",

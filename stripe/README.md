@@ -79,7 +79,7 @@ Route signed invoice and customer.subscription notifications to verifySubscripti
 
 ## Changing a recurring plan
 
-Use this adapter with Commerce beta.79 previewMembershipChange, confirmMembershipChange, reviewMembershipChange and reconcileMembership. Resolve credentials per installation. Keep all four operations server-side. The immediate path uses an invoice preview twice with the same proration timestamp, then requests always_invoice and pending_if_incomplete. The renewal path creates a schedule from the current subscription, keeps the current price through period end and releases after one lower-price phase. Pass the original change ID on retries.
+Use this adapter with Commerce beta.80 previewMembershipChange, confirmMembershipChange, reviewMembershipChange and reconcileMembership. Resolve credentials per installation. Keep all four operations server-side. The immediate path uses an invoice preview twice with the same proration timestamp, then requests always_invoice and pending_if_incomplete. The renewal path creates a schedule from the current subscription, keeps the current price through period end and releases after one lower-price phase. Pass the original change ID on retries.
 
 ## Discounted memberships and add-ons in beta.22
 
@@ -108,3 +108,11 @@ verifiedMappings.set("sub_example", {
 Use distinct fixed licensed prices, one membership unit and matching currencies, billing windows and cadence. Both schedule phases retain add-on quantities, tax rates, automatic tax settings and existing discount IDs. Existing schedules, paginated or ambiguous item sets, unmapped lines, billing credits, unresolved tax and discounts that cannot be carried forward by ID require review. Keep changes serialized per subscription.
 
 An upgrade uses two opposite proration lines for the membership item. Stripe can embed discounts directly in the amounts. Never subtract them again. Zero totals need explicit discount evidence. A downgrade uses a Stripe renewal preview with proration disabled and the entire invoice as the customer ceiling. Check Commerce's migration guide for confirmation, settlement and review. If schedule creation succeeds but configuring its phases fails, retry the same confirmation within its window. Review any unfinished schedule in Stripe before releasing it. Do not cancel the subscription as cleanup.
+
+## Guarded renewals in beta.23
+
+Use Commerce beta.80. Resolve the adapter for the original installation. Only trusted server code should hold this capability. Commerce calls armRenewals during binding or explicit migration. The adapter checks customer, subscription, current plan, currency, collection mode, existing invoices and ownership. It records the membership ID in subscription metadata and sets pause_collection to keep_as_draft indefinitely. This affects future invoices. Resolve any earlier draft or open invoices separately.
+
+A scheduled Commerce worker is mandatory. Do not depend on subscription webhooks for draft delivery. The adapter validates the current invoice, mapping and period, then finalizes with auto_advance disabled. After Commerce accepts the final amount the adapter enables auto_advance only for that open invoice. It never calls pay directly. Inspect Stripe failures and customer authentication requirements. Verify this lifecycle with your Stripe account and test clock before enabling live traffic. Other integrations, manual Dashboard actions and customer balance applications at finalization are outside this guard. Disable competing invoice automation.
+
+Upgrades require an audited window with 24 hours or more remaining. The adapter rejects outstanding invoices, removes the hold for the approved update and restores it in finally. The Commerce worker recovers expired windows. An outage during an open window can leave collection unpaused until recovery. Alert on worker delays and check Stripe directly if a window cannot be closed. Never treat an upgrade submission reference as proof of payment.

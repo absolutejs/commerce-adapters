@@ -169,7 +169,7 @@
     },
     "stripe": {
       "name": "@absolutejs/commerce-stripe",
-      "version": "0.25.1-beta.22",
+      "version": "0.25.1-beta.23",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",

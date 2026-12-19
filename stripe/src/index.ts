@@ -1,3 +1,4 @@
+import { renewalControls, heldBy, withUpgradeWindow } from "./renewals";
 import {
   type ItemMap,
   type Amount,
@@ -407,6 +408,8 @@ const readStripeSettlement = async (stripe: Stripe, reference: string) => {
 
 /** Build a `PaymentProvider` backed by Stripe (stripe-node, Basil API). */
 type PlanRequest = {
+  guardId: string;
+  windowUntil?: number;
   changeId: string;
   subscriptionId: string;
   providerCustomerId: string;
@@ -442,7 +445,8 @@ async function inspectChange(
       item.quantity === 1 &&
       sub.status === "active" &&
       sub.collection_method === "charge_automatically" &&
-      !sub.pause_collection &&
+      !!r.guardId &&
+      heldBy(sub) === r.guardId &&
       !sub.cancel_at &&
       !sub.cancel_at_period_end &&
       (!sub.schedule || (retry && r.kind === "downgrade")) &&
@@ -647,36 +651,48 @@ async function submitChange(
   const itemKey = quote.itemKey;
   const token = "commerce-plan-" + r.changeId;
   if (r.kind === "upgrade") {
-    const result = await stripe.subscriptions.update(
-      sub.id,
-      {
-        ...params,
-        payment_behavior: "pending_if_incomplete",
-        expand: ["latest_invoice", "latest_invoice.discounts.source.coupon"],
+    return withUpgradeWindow(
+      stripe,
+      sub,
+      r,
+      async () => {
+        const result = await stripe.subscriptions.update(
+          sub.id,
+          {
+            ...params,
+            payment_behavior: "pending_if_incomplete",
+            expand: [
+              "latest_invoice",
+              "latest_invoice.discounts.source.coupon",
+            ],
+          },
+          { idempotencyKey: token },
+        );
+        const invoice = result.latest_invoice;
+        requirePlan(
+          result.id === sub.id &&
+            invoice &&
+            typeof invoice !== "string" &&
+            invoice.id !== r.invoiceId &&
+            stripeRef(invoice.customer) === r.providerCustomerId &&
+            stripeRef(invoice.parent?.subscription_details?.subscription) ===
+              sub.id &&
+            invoice.amount_due === approved.amount,
+        );
+        requirePlan(
+          !sub.automatic_tax?.enabled ||
+            invoice.automatic_tax?.enabled === true,
+        );
+        const pr = prorationLines(invoice, sub.id, item, r.priceId, itemKey);
+        requirePlan(
+          pr.oldPriceId === r.oldPriceId &&
+            pr.effectiveAt === r.effectiveAt &&
+            sameAmount(pr, approved),
+        );
+        return { reference: invoice.id };
       },
-      { idempotencyKey: token },
+      renewalControls(stripe, resolve).restoreRenewals,
     );
-    const invoice = result.latest_invoice;
-    requirePlan(
-      result.id === sub.id &&
-        invoice &&
-        typeof invoice !== "string" &&
-        invoice.id !== r.invoiceId &&
-        stripeRef(invoice.customer) === r.providerCustomerId &&
-        stripeRef(invoice.parent?.subscription_details?.subscription) ===
-          sub.id &&
-        invoice.amount_due === approved.amount,
-    );
-    requirePlan(
-      !sub.automatic_tax?.enabled || invoice.automatic_tax?.enabled === true,
-    );
-    const pr = prorationLines(invoice, sub.id, item, r.priceId, itemKey);
-    requirePlan(
-      pr.oldPriceId === r.oldPriceId &&
-        pr.effectiveAt === r.effectiveAt &&
-        sameAmount(pr, approved),
-    );
-    return { reference: invoice.id };
   }
   const schedule = await stripe.subscriptionSchedules.create(
     { from_subscription: sub.id },
@@ -864,6 +880,7 @@ async function readStripeSubscription(
         ? item.current_period_end * 1000
         : null;
   const base = {
+    guardId: heldBy(sub),
     subscriptionId: id,
     providerCustomerId: customer,
     priceId: item.price.id,
@@ -872,7 +889,8 @@ async function readStripeSubscription(
   if (sub.status === "canceled" || sub.status === "incomplete_expired")
     return { ...base, status: "cancelled" } as const;
   if (sub.pending_update) throw Error("Subscription change awaits payment");
-  if (sub.pause_collection) throw Error("Review paused collection");
+  if (sub.pause_collection && !heldBy(sub))
+    throw Error("Review paused collection");
   if (
     sub.status === "past_due" ||
     sub.status === "unpaid" ||
@@ -935,26 +953,27 @@ async function readStripeSubscription(
 
 export const createStripePayment = (
   config: StripeConfig,
-): PaymentProvider & {
-  inspectPlanChange: (
-    request: PlanRequest,
-    approved: Amount,
-  ) => Promise<{ reference: string | null }>;
-  previewPlanChange: (request: PlanRequest) => Promise<Amount>;
-  submitPlanChange: (
-    request: PlanRequest,
-    approved: Amount,
-  ) => Promise<{ reference: string }>;
-  readSubscription: (id: string) => ReturnType<typeof readStripeSubscription>;
-  verifySubscriptionEvent: (
-    payload: string,
-    signature: string,
-  ) => Promise<string | null>;
-  readDispute: (providerDisputeId: string) => Promise<PaymentDispute>;
-  readSettlement: (
-    reference: string,
-  ) => ReturnType<typeof readStripeSettlement>;
-} => {
+): PaymentProvider &
+  ReturnType<typeof renewalControls> & {
+    inspectPlanChange: (
+      request: PlanRequest,
+      approved: Amount,
+    ) => Promise<{ reference: string | null }>;
+    previewPlanChange: (request: PlanRequest) => Promise<Amount>;
+    submitPlanChange: (
+      request: PlanRequest,
+      approved: Amount,
+    ) => Promise<{ reference: string }>;
+    readSubscription: (id: string) => ReturnType<typeof readStripeSubscription>;
+    verifySubscriptionEvent: (
+      payload: string,
+      signature: string,
+    ) => Promise<string | null>;
+    readDispute: (providerDisputeId: string) => Promise<PaymentDispute>;
+    readSettlement: (
+      reference: string,
+    ) => ReturnType<typeof readStripeSettlement>;
+  } => {
   const stripe = new Stripe(config.secretKey, {
     httpClient: config.httpClient,
   });
@@ -1257,6 +1276,7 @@ export const createStripePayment = (
   };
 
   return {
+    ...renewalControls(stripe, config.membershipItems),
     createCheckout,
     inspectPlanChange: (request, approved) =>
       inspectSubmittedChange(stripe, request, approved, config.membershipItems),

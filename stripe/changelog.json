@@ -7,6 +7,23 @@
 				{
 					"kind": "breaking",
 					"migration": {
+						"instruction": "Use Commerce beta.80 and enroll each membership before running the renewal worker",
+						"manual": true
+					},
+					"summary": "Hold renewals and release only verified finalized invoices",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.25.1-beta.23"
+		},
+		{
+			"changes": [
+				{
+					"kind": "breaking",
+					"migration": {
 						"instruction": "Use Commerce beta.79 and provide membershipItems for subscriptions with add-ons",
 						"manual": true
 					},

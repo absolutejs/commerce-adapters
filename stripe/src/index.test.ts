@@ -360,7 +360,7 @@ test("signed renewal hints require live invoice, customer, price and period agre
 test("Stripe previews, rechecks and submits only the exact proration or a two-phase schedule", async () => {
   const now = Math.floor(Date.now() / 1000),
     start = now - 100,
-    end = now + 100;
+    end = now + 100000;
   const old = {
     id: "price_old",
     currency: "usd",
@@ -417,6 +417,8 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
     id: "sub_a",
     customer: "cus",
     status: "active",
+    metadata: { commerce_guard: "guard" },
+    pause_collection: { behavior: "keep_as_draft" },
     collection_method: "charge_automatically",
     items: { data: [item], has_more: false },
     latest_invoice: invoice,
@@ -433,12 +435,24 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
   };
   const writes: { url: string; body: URLSearchParams; key: string | null }[] =
     [];
+  let failUpgrade = false;
   let previews = 0;
   const client = createStripePayment({
     webhookSecret: "whsec_test",
     secretKey: "sk_test",
     httpClient: Stripe.createFetchHttpClient(async (url, init) => {
       const u = new URL(String(url)).pathname;
+      if (u.endsWith("/invoices")) return Response.json({ data: [] });
+      const form = new URLSearchParams(String(init?.body));
+      if (
+        form.has("pause_collection") ||
+        form.has("pause_collection[behavior]")
+      ) {
+        sub.pause_collection = form.has("pause_collection")
+          ? null
+          : { behavior: "keep_as_draft" };
+        return Response.json(sub);
+      }
       if (u.endsWith("/create_preview")) {
         previews++;
         if (price.unit_amount === 500) {
@@ -454,6 +468,11 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
       }
       if (u.includes("/prices/")) return Response.json(price);
       if (init?.method === "POST") {
+        if (failUpgrade)
+          return Response.json(
+            { error: { message: "declined", type: "invalid_request_error" } },
+            { status: 400 },
+          );
         writes.push({
           url: u,
           body: new URLSearchParams(String(init.body)),
@@ -475,6 +494,8 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
     }),
   });
   const r = {
+    guardId: "guard",
+    windowUntil: Date.now() + 60000,
     changeId: crypto.randomUUID(),
     subscriptionId: sub.id,
     providerCustomerId: "cus",
@@ -487,17 +508,33 @@ test("Stripe previews, rechecks and submits only the exact proration or a two-ph
     invoiceId: invoice.id,
   };
   const q = await client.previewPlanChange(r);
+  await expect(
+    client.submitPlanChange({ ...r, windowUntil: undefined }, q),
+  ).rejects.toThrow();
+  expect(sub.pause_collection).toMatchObject({ behavior: "keep_as_draft" });
   expect(q).toEqual({ amount: 500, currency: "usd" });
   await expect(
     client.submitPlanChange(r, { ...q, amount: 400 }),
   ).rejects.toThrow();
   expect(writes.length).toBe(0);
   expect(await client.submitPlanChange(r, q)).toEqual({ reference: bill.id });
-  expect(previews).toBe(3);
+  expect(sub.pause_collection).toMatchObject({ behavior: "keep_as_draft" });
+  expect(previews).toBe(4);
+  const before = writes.length;
+  await expect(
+    client.submitPlanChange({ ...r, end: Date.now() + 86399000 }, q),
+  ).rejects.toThrow();
+  expect(writes.length).toBe(before);
   expect(writes[0]!.key).toContain(r.changeId);
   expect(writes[0]!.body.get("proration_date")).toBe(String(now));
   expect(writes[0]!.body.get("payment_behavior")).toBe("pending_if_incomplete");
   expect(writes[0]!.body.get("proration_behavior")).toBe("always_invoice");
+  failUpgrade = true;
+  await expect(
+    client.submitPlanChange({ ...r, changeId: crypto.randomUUID() }, q),
+  ).rejects.toThrow();
+  expect(sub.pause_collection).toMatchObject({ behavior: "keep_as_draft" });
+  failUpgrade = false;
   sub.latest_invoice = bill;
   item.price = price;
   expect(await client.inspectPlanChange(r, q)).toEqual({ reference: bill.id });
@@ -598,6 +635,8 @@ test("mapped renewal preserves named add-ons, taxes and discount identities acro
   };
   const sub = {
     id: "sub_a",
+    metadata: { commerce_guard: "guard" },
+    pause_collection: { behavior: "keep_as_draft" },
     collection_method: "charge_automatically",
     customer: "cus",
     status: "active",
@@ -680,6 +719,8 @@ test("mapped renewal preserves named add-ons, taxes and discount identities acro
     },
   });
   const r = {
+    guardId: "guard",
+    windowUntil: Date.now() + 60000,
     changeId: crypto.randomUUID(),
     subscriptionId: sub.id,
     providerCustomerId: "cus",
@@ -813,4 +854,157 @@ test("taxed prorations use embedded discounts once and require proof for zero ch
     status: "discounted",
     proration: { membershipAmount: 0, amount: 0 },
   });
+});
+
+test("renewal enrollment and invoice-only release recheck held totals", async () => {
+  const sec = Math.floor(Date.now() / 1000);
+  const sub = {
+    id: "sub_safe",
+    customer: "cus",
+    status: "active",
+    collection_method: "charge_automatically",
+    metadata: {} as Record<string, string>,
+    pause_collection: null as null | { behavior: string; resumes_at?: number },
+    items: {
+      has_more: false,
+      data: [
+        {
+          id: "si_safe",
+          price: { id: "price_safe", currency: "usd", recurring: {} },
+          quantity: 1,
+          current_period_start: sec - 100,
+          current_period_end: sec + 100,
+        },
+      ],
+    },
+    latest_invoice: { id: "in_old", status: "paid" },
+  };
+  const writes: { path: string; body: URLSearchParams; key: string | null }[] =
+    [];
+  const stripe = createStripePayment({
+    secretKey: "sk_test",
+    webhookSecret: "whsec",
+    httpClient: Stripe.createFetchHttpClient(async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (init?.method === "POST") {
+        const body = new URLSearchParams(String(init.body));
+        writes.push({
+          path,
+          body,
+          key: new Headers(init.headers).get("idempotency-key"),
+        });
+        if (path.endsWith("/sub_safe")) {
+          sub.pause_collection = {
+            behavior: body.get("pause_collection[behavior]")!,
+          };
+          if (body.has("metadata[commerce_guard]"))
+            sub.metadata.commerce_guard = body.get("metadata[commerce_guard]")!;
+          return Response.json(sub);
+        }
+        if (path.endsWith("/finalize"))
+          Object.assign(sub.latest_invoice, { status: "open" });
+        else Object.assign(sub.latest_invoice, { auto_advance: true });
+        return Response.json(sub.latest_invoice);
+      }
+      if (String(url).includes("/invoices?"))
+        return Response.json({ data: [] });
+      return Response.json(sub);
+    }),
+  });
+  const bind = {
+    guardId: "guard",
+    subscriptionId: "sub_safe",
+    providerCustomerId: "cus",
+    priceId: "price_safe",
+    currency: "usd",
+  };
+  await expect(
+    stripe.armRenewals({ ...bind, providerCustomerId: "other" }),
+  ).rejects.toThrow();
+  await expect(
+    stripe.armRenewals({ ...bind, priceId: "wrong" }),
+  ).rejects.toThrow();
+  expect(writes).toHaveLength(0);
+  const armed = await stripe.armRenewals(bind);
+  expect(armed.from).toBe((sec + 100) * 1000);
+  expect(writes[0]!.body.get("pause_collection[behavior]")).toBe(
+    "keep_as_draft",
+  );
+  await stripe.armRenewals(bind);
+  expect(writes).toHaveLength(1);
+  const cycle = { ...bind, start: armed.from };
+  expect(await stripe.inspectRenewal(cycle)).toBeNull();
+  const { setSystemTime } = await import("bun:test");
+  setSystemTime(new Date(armed.from + 10));
+  try {
+    const item = sub.items.data[0]!;
+    item.current_period_start = sec + 100;
+    item.current_period_end = sec + 200;
+    const line = {
+      amount: 500,
+      currency: "usd",
+      quantity: 1,
+      period: { start: sec + 100, end: sec + 200 },
+      parent: {
+        subscription_item_details: {
+          subscription: sub.id,
+          subscription_item: item.id,
+          proration: false,
+        },
+      },
+      pricing: { price_details: { price: item.price.id } },
+    };
+    const inv = {
+      id: "in_new",
+      billing_reason: "subscription_cycle",
+      collection_method: "charge_automatically",
+      status: "draft",
+      currency: "usd",
+      customer: "cus",
+      auto_advance: false,
+      total: 500,
+      amount_due: 500,
+      amount_remaining: 500,
+      amount_paid: 0,
+      parent: { subscription_details: { subscription: sub.id } },
+      lines: { has_more: false, data: [line] },
+    };
+    sub.latest_invoice = inv;
+    const draft = (await stripe.inspectRenewal(cycle))!;
+    await expect(
+      stripe.advanceRenewal(cycle, draft, "release"),
+    ).rejects.toThrow();
+    await stripe.advanceRenewal(cycle, draft, "finalize");
+    expect(writes[1]!.body.get("auto_advance")).toBe("false");
+    expect(writes[1]!.path).toEndWith("/invoices/in_new/finalize");
+    inv.amount_due = inv.amount_remaining = inv.total = line.amount = 520;
+    await expect(
+      stripe.advanceRenewal(cycle, draft, "release"),
+    ).rejects.toThrow();
+    const final = (await stripe.inspectRenewal(cycle))!;
+    inv.customer = "other";
+    await expect(
+      stripe.advanceRenewal(cycle, final, "release"),
+    ).rejects.toThrow();
+    inv.customer = "cus";
+    sub.pause_collection = { behavior: "keep_as_draft", resumes_at: sec + 200 };
+    await expect(
+      stripe.advanceRenewal(cycle, final, "release"),
+    ).rejects.toThrow();
+    sub.pause_collection = null;
+    await stripe.restoreRenewals(bind);
+    await stripe.advanceRenewal(cycle, final, "release");
+    expect(writes.at(-1)!.body.get("auto_advance")).toBe("true");
+    expect(writes.at(-1)!.path).toEndWith("/invoices/in_new");
+    expect(writes.at(-1)!.key).toContain("in_new");
+    expect(sub.pause_collection).toMatchObject({ behavior: "keep_as_draft" });
+    await expect(
+      stripe.advanceRenewal(cycle, final, "release"),
+    ).rejects.toThrow();
+    expect(
+      writes.filter((w) => w.body.get("auto_advance") === "true"),
+    ).toHaveLength(1);
+  } finally {
+    setSystemTime();
+  }
 });
