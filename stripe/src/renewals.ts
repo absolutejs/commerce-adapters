@@ -137,6 +137,7 @@ export function renewalControls(stripe: Stripe, resolve: Resolver) {
         stripeRef(inv.parent?.subscription_details?.subscription) === sub.id &&
         stripeRef(inv.customer) === r.providerCustomerId &&
         inv.currency === r.currency &&
+        typeof inv.auto_advance === "boolean" &&
         (inv.auto_advance || inv.status === "paid" || !inv.attempted) &&
         !inv.amount_paid_off_stripe,
     );

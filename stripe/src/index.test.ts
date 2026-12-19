@@ -970,7 +970,12 @@ test("renewal enrollment and invoice-only release recheck held totals", async ()
       lines: { has_more: false, data: [line] },
     };
     sub.latest_invoice = inv;
+    Object.assign(inv, { auto_advance: undefined });
+    await expect(stripe.inspectRenewal(cycle)).rejects.toThrow();
+    inv.auto_advance = false;
     const draft = (await stripe.inspectRenewal(cycle))!;
+    const automatic: boolean = draft.automatic;
+    expect(automatic).toBe(false);
     await expect(
       stripe.advanceRenewal(cycle, draft, "release"),
     ).rejects.toThrow();

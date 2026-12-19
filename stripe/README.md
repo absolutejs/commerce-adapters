@@ -109,7 +109,9 @@ Use distinct fixed licensed prices, one membership unit and matching currencies,
 
 An upgrade uses two opposite proration lines for the membership item. Stripe can embed discounts directly in the amounts. Never subtract them again. Zero totals need explicit discount evidence. A downgrade uses a Stripe renewal preview with proration disabled and the entire invoice as the customer ceiling. Check Commerce's migration guide for confirmation, settlement and review. If schedule creation succeeds but configuring its phases fails, retry the same confirmation within its window. Review any unfinished schedule in Stripe before releasing it. Do not cancel the subscription as cleanup.
 
-## Guarded renewals in beta.23
+## Guarded renewals in beta.24
+
+Use beta.24 or newer with Commerce beta.80. An invoice without an explicit auto_advance state requires review.
 
 Use Commerce beta.80. Resolve the adapter for the original installation. Only trusted server code should hold this capability. Commerce calls armRenewals during binding or explicit migration. The adapter checks customer, subscription, current plan, currency, collection mode, existing invoices and ownership. It records the membership ID in subscription metadata and sets pause_collection to keep_as_draft indefinitely. This affects future invoices. Resolve any earlier draft or open invoices separately.
 
