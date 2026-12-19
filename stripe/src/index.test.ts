@@ -224,3 +224,44 @@ test("elements checkout asks Stripe for ui_mode elements with a return URL", asy
   expect(params.get("success_url")).toBeNull();
   expect(checkout.clientSecret).toBe("cs_elements_secret_synthetic");
 });
+
+test("readDispute looks up the exact live dispute and normalizes charge-only payments", async () => {
+  const urls: string[] = [];
+  const stripe = createStripePayment({
+    secretKey: "sk_test_fixture",
+    webhookSecret: "whsec_fixture",
+    httpClient: Stripe.createFetchHttpClient(async (input) => {
+      const path = new URL(String(input)).pathname;
+      urls.push(path);
+      return Response.json(
+        path.endsWith("ch_test")
+          ? { id: "ch_test", payment_intent: "pi_test" }
+          : {
+              id: "dp_test",
+              charge: "ch_test",
+              status: "won",
+              currency: "usd",
+              amount: 125,
+              reason: "other",
+              evidence_details: { due_by: null },
+            },
+      );
+    }),
+  });
+  await expect(stripe.readDispute("../")).rejects.toThrow();
+  expect(await stripe.readDispute("dp_test")).toEqual({
+    providerDisputeId: "dp_test",
+    providerPaymentId: "pi_test",
+    status: "won",
+    currency: "USD",
+    amountCents: 125,
+    reason: "other",
+    evidenceDueAt: null,
+  });
+  await expect(stripe.readDispute("dp_other")).rejects.toThrow();
+  expect(urls).toEqual([
+    "/v1/disputes/dp_test",
+    "/v1/charges/ch_test",
+    "/v1/disputes/dp_other",
+  ]);
+});

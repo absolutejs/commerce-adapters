@@ -68,3 +68,7 @@ Keep checkout.session.async_payment_succeeded and checkout.session.async_payment
 ## Read-only reconciliation
 
 Use `await payment.readSettlement(sessionId)` with Commerce reconciliation. The reader verifies the expanded payment intent and latest charge. A refunded, disputed or incomplete charge cannot authorize recovery. Commerce requires live mode and checks the session metadata against the owner and intent. Keep the observation private.
+
+## Review a dispute
+
+Use `await payment.readDispute(providerDisputeId)` on the original merchant installation to retrieve a fresh normalized dispute for Commerce review. This read-only lookup uses the same payment identity and deadline normalization as webhook verification. Keep the account credentials server-side. Require operator authorization and an exact case match before recognizing a late win.

@@ -397,6 +397,7 @@ const readStripeSettlement = async (stripe: Stripe, reference: string) => {
 export const createStripePayment = (
   config: StripeConfig,
 ): PaymentProvider & {
+  readDispute: (providerDisputeId: string) => Promise<PaymentDispute>;
   readSettlement: (
     reference: string,
   ) => ReturnType<typeof readStripeSettlement>;
@@ -742,6 +743,17 @@ export const createStripePayment = (
     },
     async retrieveRefund(providerRefundId: string) {
       return normalizeRefund(await stripe.refunds.retrieve(providerRefundId));
+    },
+    async readDispute(providerDisputeId: string) {
+      if (
+        typeof providerDisputeId !== "string" ||
+        !/^dp_[a-zA-Z0-9_]+$/.test(providerDisputeId)
+      )
+        throw Error("Invalid Stripe dispute reference");
+      const current = await stripe.disputes.retrieve(providerDisputeId);
+      if (current.id !== providerDisputeId)
+        throw Error("Stripe dispute identity mismatch");
+      return normalizeDispute(current);
     },
     async reconcileDisputeEvidence(input) {
       return stripeDisputeEvidenceReconciliation(

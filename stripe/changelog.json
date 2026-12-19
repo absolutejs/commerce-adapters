@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "changed",
+					"summary": "Read current dispute decisions using the same payment identity normalization as signed webhooks.",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.25.1-beta.19"
+		},
+		{
+			"changes": [
+				{
+					"kind": "changed",
 					"summary": "Read checkout settlement, refunds and disputes for explicit Commerce recovery.",
 					"symbols": [
 						"createStripePayment"
