@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-machines",
-  "version": "0.3.0-beta.4",
+  "version": "0.3.0-beta.5",
   "description": "Machine registry (embroidery, DTG, DTF, sublimation, vinyl, laser, label, heat press), DST/EXP/PES/JEF stitch codecs, send-to-machine transports (folder, raw TCP 9100, IPP, PrintNode, shop bridge) and machine run telemetry (production reports, Zebra alerts, SNMP traps, RIP webhooks) for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -50,12 +50,17 @@
       "import": "./dist/film.js",
       "default": "./dist/film.js"
     },
+    "./film-layout": {
+      "types": "./dist/filmLayout.d.ts",
+      "import": "./dist/filmLayout.js",
+      "default": "./dist/filmLayout.js"
+    },
     "./manifest.json": "./dist/manifest.json"
   },
   "license": "Apache-2.0",
   "author": "Alex Kahn",
   "scripts": {
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/manifest.ts ./src/transports.ts ./src/bridge.ts ./src/telemetry.ts ./src/film.ts --root ./src --outdir dist --target bun --external @absolutejs/commerce --external '@absolutejs/commerce/*' --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/manifest.ts ./src/transports.ts ./src/bridge.ts ./src/telemetry.ts ./src/film.ts ./src/filmLayout.ts --root ./src --outdir dist --target bun --external @absolutejs/commerce --external '@absolutejs/commerce/*' --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit",
     "format": "prettier --write \"./**/*.{js,ts,json,md}\"",
     "release": "bun run check:package && npm publish --access public --tag beta",
     "test": "bun test",
