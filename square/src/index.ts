@@ -16,6 +16,11 @@ import type {
   TerminalProvider,
   TerminalWebhookEvent,
 } from "@absolutejs/commerce";
+import {
+  assertSquareSignature,
+  createSquareRequest,
+  DEFAULT_CURRENCY,
+} from "./request";
 
 export type SquareConfig = {
   /** A token, or a getter that returns one — pass `refreshingAccessToken(...)`
@@ -40,14 +45,6 @@ export type SquareConfig = {
   fetchImpl?: typeof fetch;
 };
 
-const HOSTS = {
-  production: "https://connect.squareup.com",
-  sandbox: "https://connect.squareupsandbox.com",
-};
-
-const DEFAULT_API_VERSION = "2025-01-23";
-const DEFAULT_CURRENCY = "USD";
-
 type SquareMoney = { amount?: number; currency?: string };
 type SquareCheckout = {
   id?: string;
@@ -67,7 +64,6 @@ type SquareDevice = {
 type SquarePayment = {
   card_details?: { card?: { card_brand?: string; last_4?: string } };
 };
-type SquareError = { detail?: string; code?: string };
 
 /** Square's own words for where a checkout is, in the contract's words.
  *  CANCEL_REQUESTED is still on the device, so it reads as in progress. */
@@ -128,42 +124,7 @@ const toCheckout = (
 export const createSquareTerminal = (
   config: SquareConfig,
 ): TerminalProvider => {
-  const host = (
-    config.baseUrl ?? HOSTS[config.environment ?? "production"]
-  ).replace(/\/$/u, "");
-  const call = config.fetchImpl ?? fetch;
-  const apiVersion = config.apiVersion ?? DEFAULT_API_VERSION;
-
-  const request = async <T>(
-    path: string,
-    init?: { body?: unknown; method?: string },
-  ): Promise<T> => {
-    const token =
-      typeof config.accessToken === "function"
-        ? await config.accessToken()
-        : config.accessToken;
-    const response = await call(`${host}${path}`, {
-      body: init?.body === undefined ? undefined : JSON.stringify(init.body),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        "Square-Version": apiVersion,
-      },
-      method: init?.method ?? "GET",
-    });
-    const payload = (await response.json().catch(() => ({}))) as {
-      errors?: SquareError[];
-    } & T;
-    if (!response.ok) {
-      const first = payload.errors?.[0];
-
-      throw new Error(
-        first?.detail ?? `Square request failed (${response.status})`,
-      );
-    }
-
-    return payload;
-  };
+  const request = createSquareRequest(config);
 
   /** Card brand and last four for a receipt. Best effort: a completed sale is
    *  a completed sale whether or not this call answers. */
@@ -252,13 +213,7 @@ export const createSquareTerminal = (
       return toCheckout(checkout ?? {});
     },
     async verifyWebhook(payload, signature, url) {
-      const key = config.webhookSignatureKey;
-      const endpoint = url ?? config.webhookUrl;
-      if (!key || !endpoint)
-        throw new Error("Square webhook signature key and URL are required");
-      const expected = await hmacBase64(key, `${endpoint}${payload}`);
-      if (!timingSafeEqual(expected, signature))
-        throw new Error("Square webhook signature did not match");
+      await assertSquareSignature(config, payload, signature, url);
       const event = JSON.parse(payload) as {
         data?: { object?: { checkout?: SquareCheckout } };
         type?: string;
@@ -271,32 +226,6 @@ export const createSquareTerminal = (
       } satisfies TerminalWebhookEvent;
     },
   };
-};
-
-/** Square signs the notification URL followed by the raw body. */
-const hmacBase64 = async (secret: string, message: string) => {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { hash: "SHA-256", name: "HMAC" },
-    false,
-    ["sign"],
-  );
-  const signed = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
-
-  return btoa(String.fromCharCode(...new Uint8Array(signed)));
-};
-
-/** Constant-time compare, so a wrong signature cannot be guessed a byte at a
- *  time by watching how long the answer takes. */
-const timingSafeEqual = (left: string, right: string) => {
-  if (left.length !== right.length) return false;
-  let same = 0;
-  for (let index = 0; index < left.length; index += 1)
-    same |= left.charCodeAt(index) ^ right.charCodeAt(index);
-
-  return same === 0;
 };
 
 export {
@@ -312,3 +241,14 @@ export type {
   SquareScope,
   SquareTokens,
 } from "./oauth";
+export { createSquarePayments, SquarePaymentError } from "./payments";
+export type {
+  SquareBuyer,
+  SquareCheckoutRecord,
+  SquareCheckoutStore,
+  SquarePayInput,
+  SquarePayments,
+  SquarePaymentsConfig,
+  SquareTaxRule,
+} from "./payments";
+export { SquareRequestError } from "./request";

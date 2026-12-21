@@ -44,7 +44,12 @@ export type SquareLocation = {
 /** The scopes a shop's counter and website need, by what they are for. */
 export const SQUARE_SCOPES = {
   /** Take a card on a paired Square Terminal. */
-  terminal: ["PAYMENTS_WRITE", "PAYMENTS_READ", "DEVICE_CREDENTIAL_MANAGEMENT"],
+  terminal: [
+    "PAYMENTS_WRITE",
+    "PAYMENTS_READ",
+    "DEVICE_CREDENTIAL_MANAGEMENT",
+    "DEVICES_READ",
+  ],
   /** Take a card on the website (Web Payments SDK + CreatePayment). */
   online: ["PAYMENTS_WRITE", "PAYMENTS_READ", "ORDERS_WRITE", "ORDERS_READ"],
   /** Read the business name and locations, to show who connected. */

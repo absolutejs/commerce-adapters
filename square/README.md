@@ -39,7 +39,42 @@ const { checkout: done } = await terminal.verifyWebhook(body, signature);
   rather than `canceled`, because those are different things to a shop.
 
 Pairing a Terminal happens on the device itself. The access token needs
-`PAYMENTS_WRITE` and `DEVICE_CREDENTIAL_MANAGEMENT`.
+`PAYMENTS_WRITE`, `DEVICE_CREDENTIAL_MANAGEMENT` and `DEVICES_READ`.
+
+## Taking a card online
+
+`createSquarePayments` is a `PaymentProvider`. Square has no checkout session
+that your own page can drive, so the session lives with you: give it a
+`SquareCheckoutStore` (one table) and it does the rest.
+
+```ts
+const payments = createSquarePayments({
+  accessToken,
+  locationId: process.env.SQUARE_LOCATION_ID!,
+  store, // create, read, readByOrder, and a compare-and-set update
+  taxRule: (line, place) =>
+    place.state === "NJ" && line.taxCode !== CLOTHING
+      ? { name: "NJ sales tax", percent: 6.625 }
+      : null,
+});
+
+const { id } = await payments.createCheckout({ ...order, uiMode: "elements" });
+await payments.priceCheckout(id, address); // Square adds it up
+await payments.payCheckout(id, { address, email, sourceId }); // charged once
+```
+
+`sourceId` is the one-time token from Square's Web Payments SDK in the browser;
+card numbers never reach your server. A refusal the buyer can act on is a
+`SquarePaymentError` whose message is written for them.
+
+- **Your store's `update` must be one atomic step.** It is what stops two
+  clicks from charging twice.
+- **Square does not work out sales tax for API orders.** `taxRule` is your
+  answer; leave it out and nothing is taxed.
+- **When Square's answer is lost mid-charge**, the order is looked up before
+  anything else is tried. If that fails too, it stays locked for two minutes.
+- `uiMode: "hosted"` makes a Square payment link instead. Subscriptions are
+  not supported.
 
 ## Connecting a seller's own Square account (OAuth)
 

@@ -26,7 +26,7 @@ export const manifest = defineManifest<SquareConfig, TerminalProvider>()({
         env: [
           {
             description:
-              "Square access token with PAYMENTS_WRITE and DEVICE_CREDENTIAL_MANAGEMENT",
+              "Square access token with PAYMENTS_WRITE, DEVICE_CREDENTIAL_MANAGEMENT and DEVICES_READ",
             docsUrl:
               "https://developer.squareup.com/docs/build-basics/access-tokens",
             example: "EAAAl...",

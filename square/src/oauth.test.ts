@@ -55,6 +55,7 @@ describe("square oauth", () => {
       "PAYMENTS_WRITE",
       "PAYMENTS_READ",
       "DEVICE_CREDENTIAL_MANAGEMENT",
+      "DEVICES_READ",
       "ORDERS_WRITE",
       "ORDERS_READ",
     ]);
