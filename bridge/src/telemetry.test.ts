@@ -747,6 +747,38 @@ describe("live socket transport", () => {
     connection.close();
   });
 
+  test("an open connection keeps checking in, a closed one stops", async () => {
+    const store = createMemoryBridgeStore();
+    let checkIns = 0;
+    const { FakeSocket } = fakeSyncServer(
+      {
+        ...store,
+        heartbeat: async (bridgeId, info) => {
+          checkIns += 1;
+          await store.heartbeat(bridgeId, info);
+        },
+      },
+      "tok",
+    );
+    const connection = await connectBridge({
+      discoverPrinters: false,
+      heartbeatMs: 20,
+      log: () => undefined,
+      server: "https://shop.example",
+      telemetry: false,
+      token: "tok",
+      webSocketImpl: FakeSocket as unknown as typeof WebSocket,
+    });
+    await connection.ready;
+    await Bun.sleep(150);
+    expect(checkIns).toBeGreaterThan(2);
+    connection.close();
+    await Bun.sleep(30);
+    const atClose = checkIns;
+    await Bun.sleep(80);
+    expect(checkIns).toBe(atClose);
+  });
+
   test("http(s) URLs become ws(s) socket URLs", () => {
     expect(toWebSocketUrl("https://shop.example/")).toBe(
       "wss://shop.example/sync/ws",

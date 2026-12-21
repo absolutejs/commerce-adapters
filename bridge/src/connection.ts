@@ -32,7 +32,8 @@ import {
   type WatcherOptions,
 } from "./watchers";
 
-export const BRIDGE_VERSION = "0.2.0-beta.0";
+export const BRIDGE_VERSION = "0.2.0-beta.3";
+const DEFAULT_HEARTBEAT_MS = 45_000;
 
 /** Telemetry paths this agent can actually watch (`manual` needs no agent). */
 export const BRIDGE_TELEMETRY_KINDS: TelemetryKind[] = [
@@ -55,6 +56,8 @@ export type BridgeConnectionOptions = {
   executor?: ExecutorOptions;
   /** Skip printer discovery in the connect message. */
   discoverPrinters?: boolean;
+  /** How often an open connection says it is still there (default 45 s). */
+  heartbeatMs?: number;
   /** Watch telemetry sources the server sends (default true). */
   telemetry?: boolean;
   telemetryOptions?: Partial<WatcherOptions>;
@@ -270,7 +273,8 @@ export const connectBridge = async (
       });
   });
 
-  // One heartbeat per connection: with a live socket, presence IS the socket.
+  // The server only knows a shop computer is there from its last check-in, so
+  // an open connection keeps checking in.
   const info = await buildInfo(
     options.spawn,
     options.discoverPrinters ?? true,
@@ -291,12 +295,16 @@ export const connectBridge = async (
       connected = false;
     }
   });
+  const checkIn = setInterval(() => {
+    if (connected) sendHeartbeat();
+  }, options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS);
   log(
     `bridge ${BRIDGE_VERSION} on ${info.hostname} (${info.platform}) → ${toWebSocketUrl(options.server, options.socketPath)}; printers: ${info.printers?.join(", ") || "none found"}; telemetry: ${telemetryOn ? BRIDGE_TELEMETRY_KINDS.join(", ") : "off"}`,
   );
 
   const close = () => {
     unsubscribeStatus();
+    clearInterval(checkIn);
     if (flushTimer) clearTimeout(flushTimer);
     void hub?.stop();
     jobs.close();

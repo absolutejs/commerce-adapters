@@ -5,6 +5,20 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "An open connection now checks in every 45 seconds (heartbeatMs), so an app that calls a bridge offline after 90 quiet seconds no longer says that about a connected one; the reported version is right again",
+					"symbols": [
+						"BRIDGE_VERSION",
+						"BridgeConnectionOptions"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.2.0-beta.3"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Expose a contract 2 package manifest for discovery by developers, agent catalogs and Doctor."
 				}
