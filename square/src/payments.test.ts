@@ -99,7 +99,10 @@ const setup = (
       if (call.path === "/v2/payments") return onPay(call);
       if (call.path.startsWith("/v2/payments/"))
         return answer({
-          payment: { buyer_email_address: "link@example.test" },
+          payment: {
+            buyer_email_address: "link@example.test",
+            processing_fee: [{ amount_money: { amount: 289 } }],
+          },
         });
       if (call.path === "/v2/refunds")
         return answer({ refund: { id: "refund-1", status: "PENDING" } });
@@ -144,6 +147,40 @@ const CART: CreateCheckoutInput = {
 };
 
 describe("square online payments", () => {
+  test("Square falling over mid-charge does not reopen the order", async () => {
+    let paid = false;
+    const { records, sent, square } = setup(
+      () => {
+        paid = true;
+
+        return answer({ errors: [{ code: "INTERNAL_SERVER_ERROR" }] }, 503);
+      },
+      () => ({
+        id: "order-1",
+        net_amount_due_money: { amount: 0 },
+        tenders: paid ? [{ payment_id: "pay-1" }] : [],
+      }),
+    );
+    const { id } = await square.createCheckout({ ...CART, uiMode: "elements" });
+    expect((await square.payCheckout(id, BUYER)).status).toBe("complete");
+    expect(records.get(id)?.status).toBe("complete");
+    await square.payCheckout(id, { ...BUYER, sourceId: "cnon-2" });
+    expect(sent.filter(({ path }) => path === "/v2/payments").length).toBe(1);
+  });
+
+  test("an unclear answer keeps the order held, not payable again", async () => {
+    const { records, sent, square } = setup(() =>
+      answer({ errors: [{ code: "GATEWAY_TIMEOUT" }] }, 504),
+    );
+    const { id } = await square.createCheckout({ ...CART, uiMode: "elements" });
+    await expect(square.payCheckout(id, BUYER)).rejects.toThrow();
+    expect(records.get(id)?.status).toBe("paying");
+    await expect(
+      square.payCheckout(id, { ...BUYER, sourceId: "cnon-2" }),
+    ).rejects.toMatchObject({ code: "IN_PROGRESS" });
+    expect(sent.filter(({ path }) => path === "/v2/payments").length).toBe(1);
+  });
+
   test("adds up goods, freight and only the tax that is owed", async () => {
     const { square } = setup();
     const { id } = await square.createCheckout(CART);
@@ -314,6 +351,17 @@ describe("square online payments", () => {
       status: "pending",
     });
     expect(sent.at(-1)?.body.amount_money.amount).toBe(500);
+  });
+
+  test("reports what Square kept", async () => {
+    const { square } = setup();
+    const { id } = await square.createCheckout(CART);
+    await square.payCheckout(id, BUYER);
+    expect(await square.retrieveFees(id)).toMatchObject({
+      currency: "usd",
+      feeCents: 289,
+      paymentId: "pay-1",
+    });
   });
 
   test("a forged webhook is refused", async () => {

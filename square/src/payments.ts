@@ -126,13 +126,16 @@ type SquarePaymentBody = {
   buyer_email_address?: string;
   id?: string;
   order_id?: string;
+  processing_fee?: Array<{ amount_money?: Money }>;
   status?: string;
+  updated_at?: string;
 };
 type SquareRefundBody = { id?: string; status?: string };
 
 const PERCENT = 100;
 const NAME_LIMIT = 500;
 const REFERENCE_LIMIT = 40;
+const SERVER_ERROR_STATUS = 500;
 const STALE_PAYING_MS = 2 * 60 * 1000;
 const PERCENT_COUPON = "square-percent:";
 const AMOUNT_COUPON = "square-amount:";
@@ -575,8 +578,12 @@ export const createSquarePayments = (config: SquarePaymentsConfig) => {
       });
     } catch (error) {
       const decline = declineFor(error);
-      // Square answering "no" is certain. Silence is not.
-      const certain = !charging || error instanceof SquareRequestError;
+      // Square answering "no" is certain. Silence, or Square itself falling
+      // over, is not: the card may have been charged.
+      const certain =
+        !charging ||
+        (error instanceof SquareRequestError &&
+          error.status < SERVER_ERROR_STATUS);
       if (certain) await store.update(id, { status: "open" }, "paying");
       else {
         const settled = await settle(await need(id)).catch(() => null);
@@ -723,6 +730,27 @@ export const createSquarePayments = (config: SquarePaymentsConfig) => {
     },
   };
 
-  return { ...provider, payCheckout, priceCheckout };
+  /** What Square kept from this sale. Null until Square has worked it out,
+   *  which can be a little after the sale. */
+  const retrieveFees = async (sessionId: string) => {
+    const { paymentId, record } = await paymentsFor(sessionId);
+    const { payment } = await request<{ payment?: SquarePaymentBody }>(
+      `/v2/payments/${encodeURIComponent(paymentId)}`,
+    );
+    const fees = payment?.processing_fee;
+    if (!fees?.length) return null;
+
+    return {
+      currency: (record.input.currency ?? DEFAULT_CURRENCY).toLowerCase(),
+      feeCents: fees.reduce(
+        (sum, fee) => sum + (fee.amount_money?.amount ?? 0),
+        0,
+      ),
+      occurredAt: new Date(payment?.updated_at ?? Date.now()),
+      paymentId,
+    };
+  };
+
+  return { ...provider, payCheckout, priceCheckout, retrieveFees };
 };
 export type SquarePayments = ReturnType<typeof createSquarePayments>;

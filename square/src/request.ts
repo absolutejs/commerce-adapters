@@ -9,6 +9,7 @@ export const SQUARE_HOSTS = {
 };
 export const DEFAULT_API_VERSION = "2025-01-23";
 export const DEFAULT_CURRENCY = "USD";
+const REQUEST_TIMEOUT_MS = 30_000;
 
 type SquareErrorBody = { category?: string; code?: string; detail?: string };
 
@@ -47,6 +48,7 @@ export const createSquareRequest = (config: SquareConfig) => {
         "Square-Version": config.apiVersion ?? DEFAULT_API_VERSION,
       },
       method: init?.method ?? "GET",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     const payload = (await response.json().catch(() => ({}))) as {
       errors?: SquareErrorBody[];
