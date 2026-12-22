@@ -81,11 +81,17 @@ export const osPrint = async (
           `print of ${file.filename} on "${printer}" failed (exit ${result.exitCode}): ${(result.stderr || result.stdout).trim()}`,
         );
       }
-      printed.push(file.filename);
+      // lp says "request id is <printer>-<n>"; keep it so the job can be found.
+      const requestId = /request id is (\S+)/u.exec(result.stdout)?.[1];
+      printed.push(
+        requestId ? `${file.filename} (${requestId})` : file.filename,
+      );
     }
 
+    // The print queue has the job; nothing here can see paper come out.
     return {
-      detail: `printed ${printed.join(", ")} on "${printer}"`,
+      delivery: "queued",
+      detail: `sent ${printed.join(", ")} to the print queue for "${printer}"`,
       ok: true,
     };
   } catch (error) {
@@ -119,8 +125,10 @@ export const executeAction = async (
         if (!result.ok) return fail(`${file.filename}: ${result.error}`);
       }
 
+      // The printer took the bytes; raw TCP has no answer that says printed.
       return {
-        detail: `sent ${files.map((file) => file.filename).join(", ")} to ${action.host}:${port}`,
+        delivery: "sent",
+        detail: `sent ${files.map((file) => file.filename).join(", ")} to ${action.host}:${port} (the printer doesn't confirm printing)`,
         ok: true,
       };
     }

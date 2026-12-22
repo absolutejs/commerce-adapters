@@ -849,3 +849,95 @@ describe("cli telemetry flags", () => {
     });
   });
 });
+
+describe("jobs run once, problems are reported", () => {
+  test("a job whose report failed is reported again, never run twice", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "abs-bridge-once-"));
+    try {
+      const store = createMemoryBridgeStore();
+      let refusals = 1;
+      const { FakeSocket } = fakeSyncServer(
+        {
+          ...store,
+          complete: async (jobId, result) => {
+            if (refusals > 0) {
+              refusals -= 1;
+              throw new Error("database unavailable");
+            }
+            await store.complete(jobId, result);
+          },
+        },
+        "tok",
+      );
+      await store.enqueue({
+        action: { kind: "folder", path: join(dir, "hot") },
+        bridgeId: "desk",
+        files: [
+          {
+            bytesBase64: bytesToBase64(new TextEncoder().encode("x")),
+            filename: "a.dst",
+            mime: "application/x-tajima-dst",
+          },
+        ],
+        reference: "ORD-9",
+      });
+      const logs: string[] = [];
+      const connection = await connectBridge({
+        discoverPrinters: false,
+        log: (line) => logs.push(line),
+        server: "https://shop.example",
+        telemetry: false,
+        token: "tok",
+        webSocketImpl: FakeSocket as unknown as typeof WebSocket,
+      });
+      await connection.ready;
+      for (let round = 0; round < 5; round += 1) {
+        await Bun.sleep(30);
+        await connection.settled();
+      }
+      expect(connection.counters().executed).toBe(1);
+      expect(logs.some((line) => line.includes("already ran"))).toBe(true);
+      expect((await store.list!("desk", 5))[0]?.status).toBe("done");
+      connection.close();
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("a port the agent can't listen on reaches the server as a problem", async () => {
+    const store = createMemoryBridgeStore({
+      sources: {
+        desk: [
+          {
+            machineId: "emb-2",
+            source: { kind: "http-status", webhookPath: "/telemetry/emb-2" },
+          },
+        ],
+      },
+    });
+    const { FakeSocket } = fakeSyncServer(store, "tok");
+    const connection = await connectBridge({
+      discoverPrinters: false,
+      log: () => undefined,
+      server: "https://shop.example",
+      telemetryOptions: {
+        serve: async () => {
+          throw new Error("address already in use");
+        },
+        webhookPort: 48_123,
+      },
+      token: "tok",
+      webSocketImpl: FakeSocket as unknown as typeof WebSocket,
+    });
+    await connection.ready;
+    await connection.settled();
+    await Bun.sleep(30);
+    const watcher = connection.hub?.running()[0];
+    expect(watcher?.problem).toContain("address already in use");
+    expect(watcher?.describe).toStartWith("NOT serving");
+    expect((await store.status("desk")).info?.problems).toEqual([
+      "emb-2: cannot serve telemetry webhooks on 48123: address already in use",
+    ]);
+    connection.close();
+  });
+});

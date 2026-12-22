@@ -240,6 +240,7 @@ describe("printnode transport", () => {
       transports,
     );
     expect(result).toEqual({
+      delivery: "queued",
       detail: "PrintNode queued a.zpl, b.pdf on printer #55",
       jobId: "123,123",
       ok: true,

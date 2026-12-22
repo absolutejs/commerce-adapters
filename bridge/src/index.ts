@@ -20,6 +20,7 @@ import {
   type BridgeLogger,
 } from "./connection";
 import { executeJob, type ExecutorOptions } from "./executors";
+import { createJobLedger } from "./ledger";
 import { listPrinters, type Spawner } from "./printers";
 import {
   createTelemetryHub,
@@ -215,15 +216,18 @@ export const runBridgeHttpPoll = async (
     }
   };
 
-  const report = async (job: BridgeJob, result: SendResult) => {
+  const ledger = createJobLedger();
+  const report = async (jobId: string, result: SendResult) => {
+    ledger.remember(jobId, result);
     try {
       await post("/bridge/report", {
-        jobId: job.id,
+        jobId,
         result,
         token: options.token,
       });
+      ledger.reported(jobId);
     } catch (error) {
-      log(`report for ${job.id} failed: ${errorMessage(error)}`);
+      log(`report for ${jobId} failed: ${errorMessage(error)}`);
     }
   };
 
@@ -238,7 +242,10 @@ export const runBridgeHttpPoll = async (
     }
     let jobs: BridgeJob[] = [];
     try {
-      const body = await post("/bridge/poll", { info, token: options.token });
+      const body = await post("/bridge/poll", {
+        info: { ...info, problems: hub?.problems() ?? [] },
+        token: options.token,
+      });
       summary.polls += 1;
       if (typeof body === "object" && body !== null && "error" in body) {
         throw new Error(String((body as { error: unknown }).error));
@@ -271,7 +278,16 @@ export const runBridgeHttpPoll = async (
       backoff = Math.min(backoff * 2, 60_000);
       continue;
     }
+    // Results whose report failed go first; their jobs must not run again.
+    for (const [jobId, result] of ledger.unreported())
+      await report(jobId, result);
     for (const job of jobs) {
+      const earlier = ledger.outcome(job.id);
+      if (earlier) {
+        log(`job ${job.id} already ran; reporting its result again`);
+        await report(job.id, earlier);
+        continue;
+      }
       log(
         `job ${job.id} (${job.reference}) → ${job.action.kind}: ${job.files.map((file) => file.filename).join(", ")}`,
       );
@@ -286,7 +302,7 @@ export const runBridgeHttpPoll = async (
         summary.failed += 1;
         log(`job ${job.id} FAILED: ${result.error}`);
       }
-      await report(job, result);
+      await report(job.id, result);
     }
     await pushTelemetry();
     if (options.once) {

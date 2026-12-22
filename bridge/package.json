@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/machines-bridge",
-  "version": "0.2.0-beta.3",
+  "version": "0.2.0-beta.4",
   "description": "Shop-LAN bridge agent for @absolutejs/commerce-machines: holds one live socket to your app, delivers pushed print/embroidery jobs to a hot folder, a printer port (TCP 9100), an IPP printer or the OS print queue, and pushes machine run telemetry back (production reports, Zebra alerts, SNMP traps, RIP webhooks). No polling, no arbitrary command execution.",
   "repository": {
     "type": "git",
@@ -55,7 +55,7 @@
     "prepublishOnly": "bun run check:package"
   },
   "dependencies": {
-    "@absolutejs/commerce-machines": "0.3.0-beta.3",
+    "@absolutejs/commerce-machines": "0.3.0-beta.6",
     "@absolutejs/sync": "^4.0.0"
   },
   "devDependencies": {

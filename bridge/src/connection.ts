@@ -25,6 +25,7 @@ import {
   type TelemetryKind,
 } from "@absolutejs/commerce-machines/telemetry";
 import { executeJob, type ExecutorOptions } from "./executors";
+import { createJobLedger } from "./ledger";
 import { listPrinters, type Spawner } from "./printers";
 import {
   createTelemetryHub,
@@ -189,6 +190,10 @@ export const connectBridge = async (
 
   // ---- jobs: execute each new one exactly once ----------------------------
   const handled = new Set<string>();
+  const ledger = createJobLedger();
+  let setupProblem: string | undefined;
+  // Set once the connection can check in; watchers may change before that.
+  let checkInNow: (() => void) | undefined;
   let draining = false;
   let chain: Promise<void> = Promise.resolve();
   let hubChain: Promise<void> = Promise.resolve();
@@ -205,24 +210,33 @@ export const connectBridge = async (
             .map((file) => file.filename)
             .join(", ")}`,
         );
-        const result: SendResult = await executeJob(job, {
-          spawn: options.spawn,
-          ...options.executor,
-        });
-        if (result.ok) {
+        // Already run here, but the report never landed: report it again,
+        // never run it twice.
+        const earlier = ledger.outcome(job.id);
+        const result: SendResult =
+          earlier ??
+          (await executeJob(job, {
+            spawn: options.spawn,
+            ...options.executor,
+          }));
+        if (earlier)
+          log(`job ${job.id} already ran; reporting its result again`);
+        else if (result.ok) {
           counters.executed += 1;
           log(`job ${job.id} ok: ${result.detail}`);
         } else {
           counters.failed += 1;
           log(`job ${job.id} FAILED: ${result.error}`);
         }
+        ledger.remember(job.id, result);
         try {
           await jobs.mutate({
             args: { jobId: job.id, result },
             name: BRIDGE_REPORT_MUTATION,
           });
+          ledger.reported(job.id);
         } catch (error) {
-          handled.delete(job.id); // let a later snapshot hand it back
+          handled.delete(job.id); // a later snapshot hands it back to report
           log(`report for ${job.id} failed: ${errorMessage(error)}`);
         }
       }
@@ -268,9 +282,15 @@ export const connectBridge = async (
     }
     hubChain = hubChain
       .then(() => hub.set(bindings))
+      .then(() => {
+        setupProblem = undefined;
+      })
       .catch((error: unknown) => {
-        log(`telemetry setup failed: ${errorMessage(error)}`);
-      });
+        setupProblem = `telemetry setup failed: ${errorMessage(error)}`;
+        log(setupProblem);
+      })
+      // Say what changed now, not at the next check-in.
+      .then(() => checkInNow?.());
   });
 
   // The server only knows a shop computer is there from its last check-in, so
@@ -281,11 +301,30 @@ export const connectBridge = async (
     telemetryOn,
   );
   const sendHeartbeat = () => {
+    const problems = [
+      ...(hub?.problems() ?? []),
+      ...(setupProblem ? [setupProblem] : []),
+    ];
     jobs
-      .mutate({ args: { info }, name: BRIDGE_HEARTBEAT_MUTATION })
+      .mutate({
+        args: { info: { ...info, problems } },
+        name: BRIDGE_HEARTBEAT_MUTATION,
+      })
       .catch((error: unknown) => log(`heartbeat: ${errorMessage(error)}`));
   };
   let connected = false;
+  // Only when what the agent can't do changed: a check-in can make the
+  // server send the sources again, and that must not loop.
+  let reportedProblems = "";
+  checkInNow = () => {
+    const current = JSON.stringify([
+      ...(hub?.problems() ?? []),
+      ...(setupProblem ? [setupProblem] : []),
+    ]);
+    if (!connected || current === reportedProblems) return;
+    reportedProblems = current;
+    sendHeartbeat();
+  };
   const unsubscribeStatus = client.subscribeStatus((status) => {
     if (status.connection === "online" && !connected) {
       connected = true;

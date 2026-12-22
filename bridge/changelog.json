@@ -6,6 +6,38 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "A job whose report failed is reported again instead of running a second time (a second print), in both socket and polling modes",
+					"symbols": [
+						"runBridge",
+						"connectBridge"
+					]
+				},
+				{
+					"kind": "fixed",
+					"summary": "A listener that can't start no longer claims to be serving: the watcher says NOT serving and the heartbeat carries the problem for machine health; the webhook secret is compared in constant time",
+					"symbols": [
+						"startWatcher",
+						"createTelemetryHub",
+						"Watcher",
+						"TelemetryHub"
+					]
+				},
+				{
+					"kind": "changed",
+					"summary": "os-print and raw TCP say what they know: the print queue has the job (with lp's request id), or the printer took the bytes; neither claims printed",
+					"symbols": [
+						"osPrint",
+						"executeJob"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.2.0-beta.4"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "An open connection now checks in every 45 seconds (heartbeatMs), so an app that calls a bridge offline after 90 quiet seconds no longer says that about a connected one; the reported version is right again",
 					"symbols": [
 						"BRIDGE_VERSION",

@@ -120,7 +120,11 @@ export const writeToFolder = async (
       written.push(target);
     }
 
-    return { detail: `wrote ${written.join(", ")}`, ok: true };
+    return {
+      delivery: "written",
+      detail: `wrote ${written.join(", ")}`,
+      ok: true,
+    };
   } catch (error) {
     return { error: `folder write failed: ${errorMessage(error)}`, ok: false };
   }
@@ -167,6 +171,7 @@ export const sendRawTcp = (
         close: () => {
           if (offset >= payload.length) {
             finish({
+              delivery: "sent",
               detail: `sent ${payload.length} bytes to ${host}:${port}`,
               ok: true,
             });
@@ -302,6 +307,7 @@ export const ippPrint = async (
     );
 
     return {
+      delivery: "queued",
       detail: `IPP ${ippStatusName(decoded.statusCode)} for ${file.filename}`,
       jobId: jobId ? String(jobId.value) : undefined,
       ok: true,
@@ -387,7 +393,11 @@ export const createTransports = (
   const download: MachineTransport<"download"> = {
     describe: () => "Download the file and load it on the machine by hand",
     kind: "download",
-    send: async () => ({ detail: "download", ok: true }),
+    send: async () => ({
+      delivery: "manual",
+      detail: "nothing was sent: download the file and load it on the machine",
+      ok: true,
+    }),
   };
 
   const folder: MachineTransport<"folder"> = {
@@ -431,8 +441,10 @@ export const createTransports = (
         details.push(`${file.filename} (${file.bytes.length} bytes)`);
       }
 
+      // The printer took the bytes; raw TCP has no answer that says printed.
       return {
-        detail: `sent ${details.join(", ")} to ${target.host}:${port}`,
+        delivery: "sent",
+        detail: `sent ${details.join(", ")} to ${target.host}:${port} (the printer doesn't confirm printing)`,
         ok: true,
       };
     },
@@ -451,7 +463,8 @@ export const createTransports = (
       }
 
       return {
-        detail: `IPP printed ${listFilenames(files)} on ${target.url}`,
+        delivery: "queued",
+        detail: `IPP accepted ${listFilenames(files)} on ${target.url}`,
         jobId: jobIds.length > 0 ? jobIds.join(",") : undefined,
         ok: true,
       };
@@ -525,6 +538,7 @@ export const createTransports = (
       }
 
       return {
+        delivery: "queued",
         detail: `PrintNode queued ${listFilenames(files)} on printer #${target.printerId}`,
         jobId: jobIds.join(","),
         ok: true,
@@ -578,7 +592,9 @@ export const createTransports = (
           reference: ctx.reference,
         });
 
+        // The bridge reports how the job went when it runs it.
         return {
+          delivery: "queued",
           detail: `queued for bridge ${target.bridgeId} (job ${job.id})`,
           jobId: job.id,
           ok: true,

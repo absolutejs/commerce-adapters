@@ -280,3 +280,28 @@ describe("cli args", () => {
     });
   });
 });
+
+test("os-print says the print queue has the job, with lp's request id", async () => {
+  const result = await osPrint(
+    [
+      {
+        bytes: new Uint8Array([1]),
+        filename: "a.zpl",
+        format: "zpl" as const,
+        mime: "text/x-zpl",
+      },
+    ],
+    "Zebra",
+    async () => ({
+      exitCode: 0,
+      stderr: "",
+      stdout: "request id is Zebra-42 (1 file(s))\n",
+    }),
+    false,
+  );
+  expect(result).toEqual({
+    delivery: "queued",
+    detail: 'sent a.zpl (Zebra-42) to the print queue for "Zebra"',
+    ok: true,
+  });
+});
