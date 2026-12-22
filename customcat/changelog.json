@@ -5,6 +5,28 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Failures keep their status and say what they mean (commerceFailure); a 200 that isn't JSON is invalid instead of a made-up order; a failed taxonomy load is retried",
+					"symbols": [
+						"CustomCatRequestError",
+						"createCustomCatFulfillment",
+						"createCustomCatCatalog"
+					]
+				},
+				{
+					"kind": "changed",
+					"summary": "parseWebhook reads the order back from CustomCat (its webhooks are unsigned), so a forged request can't move an order; a cancel answer without a status is confirmed the same way",
+					"symbols": [
+						"createCustomCatFulfillment"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.6.20-beta.10"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Require merchant identity on submission and readback and preserve partial shipments.",
 					"symbols": [

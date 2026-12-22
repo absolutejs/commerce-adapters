@@ -91,8 +91,10 @@ export type SquarePaymentsConfig = SquareConfig & {
 /** A refusal the buyer can do something about, in words meant for them. */
 export class SquarePaymentError extends Error {
   readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
+  /** For `@absolutejs/commerce/health`: Square working, the card refused. */
+  readonly commerceFailure = "declined" as const;
+  constructor(code: string, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.code = code;
     this.name = "SquarePaymentError";
   }
@@ -135,6 +137,9 @@ type SquareRefundBody = { id?: string; status?: string };
 const PERCENT = 100;
 const NAME_LIMIT = 500;
 const REFERENCE_LIMIT = 40;
+// Only a 4xx is Square saying no; no answer (0), an unreadable 2xx or a 5xx
+// may have charged the card.
+const CLIENT_ERROR_STATUS = 400;
 const SERVER_ERROR_STATUS = 500;
 const STALE_PAYING_MS = 2 * 60 * 1000;
 const PERCENT_COUPON = "square-percent:";
@@ -173,15 +178,19 @@ const PAN_CODES = new Set([
 const declineFor = (error: unknown) => {
   if (!(error instanceof SquareRequestError)) return null;
   const code = error.code ?? "";
-  if (DECLINES[code]) return new SquarePaymentError(code, DECLINES[code]);
+  if (DECLINES[code])
+    return new SquarePaymentError(code, DECLINES[code], { cause: error });
   if (PAN_CODES.has(code))
     return new SquarePaymentError(
       code,
       "That card didn’t go through. Enter it again.",
+      { cause: error },
     );
 
   return error.category === "PAYMENT_METHOD_ERROR"
-    ? new SquarePaymentError(code, DECLINES.GENERIC_DECLINE as string)
+    ? new SquarePaymentError(code, DECLINES.GENERIC_DECLINE as string, {
+        cause: error,
+      })
     : null;
 };
 
@@ -583,6 +592,7 @@ export const createSquarePayments = (config: SquarePaymentsConfig) => {
       const certain =
         !charging ||
         (error instanceof SquareRequestError &&
+          error.status >= CLIENT_ERROR_STATUS &&
           error.status < SERVER_ERROR_STATUS);
       if (certain) await store.update(id, { status: "open" }, "paying");
       else {
@@ -625,6 +635,7 @@ export const createSquarePayments = (config: SquarePaymentsConfig) => {
   };
 
   const provider: PaymentProvider = {
+    name: "square",
     async createCheckout(input) {
       if (input.mode === "subscription")
         throw new Error("Square checkout does not take subscriptions here");

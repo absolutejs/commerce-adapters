@@ -48,3 +48,9 @@ Use gateway-approved sandbox credentials and verify each operation before enabli
 Use `await gateway.readSettlement(transactionId)` with a query-only profile and key. This never submits a charge. Only a complete USD card report with one successful sale or capture and one successful matching settlement qualifies as paid. Pending settlement, reversals, unsupported action histories, malformed reports and network errors cannot authorize recovery. Supply a trusted live merchant configuration on the server. Query reports alone do not certify the environment.
 
 Persist the transaction ID as the Commerce provider session reference. Use the checkout intent ID as the NMI external order ID. For existing orders use the server-side `nmiOrderIdFor` mapping in Commerce. Keep customer data, credentials and transaction details out of Doctor evidence. Run `absolute doctor --commerce-nmi --production` to review configuration and call sites.
+
+## Health
+
+`readSettlement` is recorded by `@absolutejs/commerce/health` (`commerce_payments`) when commerce uses it for checkout recovery. A report that can't be read is thrown as an `NmiRequestError` with `commerceFailure`. Commerce still treats it as unavailable, and now records why. A query key that NMI refuses or that isn't configured is `credentials`; NMI unreachable or failing is `down`; a slow answer is `timeout`.
+
+The payment, vault and query calls still answer with `Result` values. Their statuses are unchanged: an NMI refusal inside a 200 stays a 502 for reconciliation. Each error now also carries `commerceFailure`, so an app can tell a refused key (`credentials`) from an outage (`down`), a slow answer (`timeout`), rate limiting (`busy`), an unreadable answer (`invalid`) or a refused request (`rejected`).

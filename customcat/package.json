@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-customcat",
-  "version": "0.6.20-beta.9",
+  "version": "0.6.20-beta.10",
   "description": "CustomCat print-on-demand fulfillment adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -54,7 +54,7 @@
   },
   "devDependencies": {
     "@absolutejs/changelog": "^0.10.0",
-    "@absolutejs/commerce": "0.40.1-beta.65",
+    "@absolutejs/commerce": "0.40.1-beta.86",
     "@absolutejs/execution": "0.15.0",
     "@types/bun": "1.3.14",
     "drizzle-orm": "1.0.0-rc.6",

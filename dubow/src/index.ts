@@ -1,4 +1,5 @@
 import type {
+	CommerceFailureKind,
 	FulfillmentOrder,
 	FulfillmentProvider,
 	CatalogPage,
@@ -184,6 +185,40 @@ export const dubowCatalogItem = (record: DubowProductRecord) => {
 	return { product, variants };
 };
 
+/** A failed Dubow call: its status, and what it means for
+ *  `@absolutejs/commerce/health`. */
+export class DubowRequestError extends Error {
+	readonly commerceFailure: CommerceFailureKind;
+	readonly status: number | undefined;
+	constructor(
+		message: string,
+		failure: CommerceFailureKind,
+		status?: number,
+		options?: ErrorOptions
+	) {
+		super(message, options);
+		this.name = 'DubowRequestError';
+		this.commerceFailure = failure;
+		this.status = status;
+	}
+}
+
+const failureForStatus = (status: number): CommerceFailureKind => {
+	if (status === 401 || status === 403) return 'credentials';
+	if (status === 429) return 'busy';
+	if (status === 408 || status === 504) return 'timeout';
+	if (status >= 500) return 'down';
+	return 'rejected';
+};
+
+/** Dubow answers a wrong user ID or password inside a 200, with
+ *  `Authorization.IsAuthenticated: false`. */
+const refusedLogin = (payload: unknown) =>
+	isRecord(payload) &&
+	isRecord(payload.ResponseSummary) &&
+	isRecord(payload.ResponseSummary.Authorization) &&
+	payload.ResponseSummary.Authorization.IsAuthenticated === false;
+
 const errorsFrom = (payload: unknown) => {
 	if (!isRecord(payload)) return [];
 	const summary = payload.ResponseSummary;
@@ -214,6 +249,10 @@ export const createDubowCatalog = (
 	let productsPromise: Promise<DubowProductRecord[]> | null = null;
 	const products = () => {
 		productsPromise ??= client.listProducts().then(parseDubowProducts);
+		// A failed load is not kept: the next call asks Dubow again.
+		productsPromise.catch(() => {
+			productsPromise = null;
+		});
 
 		return productsPromise;
 	};
@@ -294,20 +333,39 @@ export const createDubowClient = (config: DubowConfig) => {
 			redirect: 'error',
 			signal: AbortSignal.timeout(30000),
 			method: options.body ? 'POST' : 'GET'
+		}).catch((error: unknown) => {
+			throw new DubowRequestError(
+				`Dubow could not be reached: ${error instanceof Error ? error.message : String(error)}`,
+				error instanceof Error && error.name === 'TimeoutError'
+					? 'timeout'
+					: 'down',
+				undefined,
+				{ cause: error }
+			);
 		});
-		const text = await response.text();
+		const text = await response.text().catch(() => '');
 		let payload: unknown;
 		try {
 			payload = text ? JSON.parse(text) : {};
 		} catch {
-			throw new Error(
-				`Dubow returned a malformed response (${response.status})`
+			throw new DubowRequestError(
+				`Dubow returned a malformed response (${response.status})`,
+				response.ok ? 'invalid' : failureForStatus(response.status),
+				response.status
 			);
 		}
+		if (refusedLogin(payload))
+			throw new DubowRequestError(
+				'Dubow refused the user ID or password',
+				'credentials',
+				response.status
+			);
 		const errors = errorsFrom(payload);
 		if (!response.ok || errors.length > 0)
-			throw new Error(
-				errors.join('; ') || `Dubow request failed (${response.status})`
+			throw new DubowRequestError(
+				errors.join('; ') || `Dubow request failed (${response.status})`,
+				response.ok ? 'rejected' : failureForStatus(response.status),
+				response.status
 			);
 
 		return payload;
@@ -396,7 +454,10 @@ export const createDubowClient = (config: DubowConfig) => {
 				!Array.isArray(data.Orders) ||
 				data.Orders.length !== 1
 			)
-				throw Error('Dubow did not confirm one authenticated order');
+				throw new DubowRequestError(
+					'Dubow did not confirm one authenticated order',
+					'invalid'
+				);
 			const row: unknown = data.Orders[0];
 			if (
 				!isRecord(row) ||
@@ -488,7 +549,7 @@ export function createDubowFulfillment(
 				!isRecord(submitted.ResponseSummary) ||
 				submitted.ResponseSummary.IsSuccess !== true
 			)
-				throw Error('Dubow submission unconfirmed');
+				throw new DubowRequestError('Dubow submission unconfirmed', 'invalid');
 			return getOrderByExternalId(order.externalOrderId);
 		}
 	};

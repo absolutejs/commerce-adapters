@@ -56,9 +56,18 @@ test("read-only reconciliation requires one matching settled card payment", asyn
     report.replace("merchant", "x</order_id><order_id>y"),
     report.replace("</transaction>", ""),
   ])
-    expect((await read(body)).state).not.toBe("paid");
+    // Never paid: either a settlement that isn't "paid", or a report that
+    // couldn't be read at all (thrown, which commerce treats as unavailable).
+    expect(
+      await read(body).then(
+        (settlement) => settlement.state,
+        () => "unreadable",
+      ),
+    ).not.toBe("paid");
+  // No query key: thrown with what it means, so commerce health records it.
   expect(
-    (await createNmiPayment({ profile: fortPointProfile }).readSettlement("42"))
-      .state,
-  ).toBe("unavailable");
+    await createNmiPayment({ profile: fortPointProfile })
+      .readSettlement("42")
+      .catch((error: unknown) => error),
+  ).toMatchObject({ commerceFailure: "credentials" });
 });

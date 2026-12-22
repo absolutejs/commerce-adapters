@@ -57,3 +57,13 @@ a configurable `timeoutMs` (30 seconds by default).
 ## Reconciliation
 
 Use `getOrderByExternalId` with the exact merchant order ID after a timeout. Status reads require the merchant ID and status in the response. Partial shipment stays open. Submission now requires the provider to echo the merchant ID. Keep an unconfirmed order quarantined for review. Never switch IDs to retry an uncertain write.
+
+## Health
+
+Covered by `@absolutejs/commerce/health`: the fulfillment provider's `id` (`customcat`) and the catalog's `provider` name it, so it is judged by itself under `commerce_fulfillment`, `commerce_catalog` and `commerce_inventory`. Every failure is a `CustomCatRequestError` with the HTTP `status` and `commerceFailure`:
+
+- A refused API key, including one CustomCat reports inside a 200, is `credentials` and fails at once.
+- `busy`, `timeout`, and `down` for CustomCat unreachable or failing.
+- A 200 that isn't JSON (a proxy or error page) is `invalid`, never an answer.
+
+CustomCat doesn't sign its webhooks, so `parseWebhook` treats a delivery as a prompt: it reads the order back from CustomCat and reports what CustomCat says now. A forged request can't mark an order shipped. A cancel answer without the order's status is confirmed the same way. A failed category load is retried on the next call, not kept.

@@ -236,7 +236,21 @@ export const invoiceTransport = ({
       method: "POST",
       signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error("Invoice report unavailable");
+    if (!response.ok)
+      throw Object.assign(
+        new Error(`Invoice report unavailable (${response.status})`),
+        {
+          commerceFailure:
+            response.status === 401 || response.status === 403
+              ? ("credentials" as const)
+              : response.status === 429
+                ? ("busy" as const)
+                : response.status >= 500
+                  ? ("down" as const)
+                  : ("rejected" as const),
+          status: response.status,
+        },
+      );
 
     return parseInvoiceReport(await response.text(), invoiceId);
   };

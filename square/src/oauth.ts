@@ -11,6 +11,12 @@
 // that, and its result plugs straight into `createSquareTerminal`'s
 // `accessToken`.
 
+import {
+  readSquareJson,
+  SquareRequestError,
+  squareUnreachable,
+} from "./request";
+
 export type SquareOAuthConfig = {
   /** The application ID from the Square Developer Dashboard (sq0idp-…). */
   applicationId: string;
@@ -64,6 +70,7 @@ const HOSTS = {
   sandbox: "https://connect.squareupsandbox.com",
 };
 const DEFAULT_API_VERSION = "2025-01-23";
+const REQUEST_TIMEOUT_MS = 30_000;
 
 type RawTokens = {
   access_token?: string;
@@ -83,10 +90,14 @@ type RawLocation = {
     postal_code?: string;
   };
 };
-type SquareError = { detail?: string; code?: string };
 
 const toTokens = (raw: RawTokens): SquareTokens => {
-  if (!raw.access_token) throw new Error("Square returned no access token");
+  if (!raw.access_token)
+    throw new SquareRequestError(
+      200,
+      { detail: "Square returned no access token" },
+      "invalid",
+    );
 
   return {
     accessToken: raw.access_token,
@@ -135,17 +146,20 @@ export const createSquareOAuth = (config: SquareOAuthConfig) => {
         "Square-Version": apiVersion,
       },
       method: "POST",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }).catch((error: unknown) => {
+      throw squareUnreachable(error);
     });
-    const payload = (await response.json().catch(() => ({}))) as T & {
-      errors?: SquareError[];
-      message?: string;
-    };
+    const payload = await readSquareJson<T & { message?: string }>(response);
     if (!response.ok) {
-      throw new Error(
-        payload.errors?.[0]?.detail ??
+      const first = payload.errors?.[0];
+      throw new SquareRequestError(response.status, {
+        ...first,
+        detail:
+          first?.detail ??
           payload.message ??
           `Square request failed (${response.status})`,
-      );
+      });
     }
 
     return payload;
@@ -225,17 +239,21 @@ export const createSquareOAuth = (config: SquareOAuthConfig) => {
           Authorization: `Bearer ${accessToken}`,
           "Square-Version": apiVersion,
         },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      }).catch((error: unknown) => {
+        throw squareUnreachable(error);
       });
-      const payload = (await response.json().catch(() => ({}))) as {
-        errors?: SquareError[];
-        locations?: RawLocation[];
-      };
-      if (!response.ok) {
-        throw new Error(
-          payload.errors?.[0]?.detail ??
-            `Square request failed (${response.status})`,
+      const payload = await readSquareJson<{ locations?: RawLocation[] }>(
+        response,
+      );
+      if (!response.ok)
+        throw new SquareRequestError(response.status, payload.errors?.[0]);
+      if (payload.locations !== undefined && !Array.isArray(payload.locations))
+        throw new SquareRequestError(
+          response.status,
+          { detail: "Square's locations answer had no list of locations" },
+          "invalid",
         );
-      }
 
       return (payload.locations ?? []).map((raw) => ({
         address: addressLine(raw.address),

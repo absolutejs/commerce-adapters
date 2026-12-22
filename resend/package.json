@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-resend",
-  "version": "0.19.19-beta.6",
+  "version": "0.19.19-beta.7",
   "description": "Resend transactional-email adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -51,11 +51,11 @@
     "resend": "6.18.0"
   },
   "peerDependencies": {
-    "@absolutejs/commerce": ">=0.40.1-beta.64 <0.41.0"
+    "@absolutejs/commerce": ">=0.40.1-beta.86 <0.41.0"
   },
   "devDependencies": {
     "@absolutejs/changelog": "^0.10.0",
-    "@absolutejs/commerce": "0.40.1-beta.65",
+    "@absolutejs/commerce": "0.40.1-beta.86",
     "@types/bun": "1.3.14",
     "prettier": "3.9.6",
     "typescript": "5.9.3"

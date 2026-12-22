@@ -5,6 +5,26 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "A failed line-item lookup is thrown instead of returning a paid session with no items (which recorded orders with nothing in them); Stripe retries the event",
+					"symbols": [
+						"createStripePayment"
+					]
+				},
+				{
+					"kind": "changed",
+					"summary": "readSettlement throws stripe-node's error instead of answering unavailable, so commerce health records why (commerce still treats it as unavailable); the provider is named stripe",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.25.1-beta.27"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Embed subscription card setup and verify subscription-specific payment and cancellation changes",
 					"symbols": [

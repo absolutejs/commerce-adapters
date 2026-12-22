@@ -118,6 +118,18 @@ const terminal = createSquareTerminal({
 `oauth.locations(accessToken)` lists the seller's locations, and
 `oauth.revoke({ merchantId })` disconnects them.
 
+## Health
+
+Covered by `@absolutejs/commerce/health`, which records the providers commerce is handed (`commerce_payments`, `commerce_checkout`, `commerce_webhooks`, `commerce_terminal`). The payments provider is named `square` and the terminal's `id` is `square`, so each is judged by itself. Every failure is a `SquareRequestError` (or a `SquarePaymentError` for a refused card) with Square's `status`, `code`, `category` and `commerceFailure`:
+
+- A declined card (`PAYMENT_METHOD_ERROR`) is `declined`: Square working, not failing.
+- A refused, expired or revoked token, or missing scopes, is `credentials` and fails at once.
+- `busy` for rate limits, `timeout`, and `down` for Square unreachable or failing.
+- An answer that isn't JSON is `invalid`, never an empty success.
+- A webhook with no signing key or URL configured is `credentials` (a setup problem, not a forged request).
+
+OAuth calls time out after 30 seconds and keep Square's status, so a seller who disconnected reads as `credentials`.
+
 ## License
 
 Apache-2.0

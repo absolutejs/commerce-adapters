@@ -1,6 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
 
 let observed: unknown = { id: "shipment-1", rates: [] };
+/** When set, the next create/retrieve answers with this (or throws it). */
+let createAnswer: (() => unknown) | undefined;
+let retrieveError: unknown;
 const calls: Array<{ input: unknown; operation: string }> = [];
 
 mock.module("@easypost/api", () => ({
@@ -29,6 +32,7 @@ mock.module("@easypost/api", () => ({
       },
       create: async (input: unknown) => {
         calls.push({ input, operation: "create" });
+        if (createAnswer) return createAnswer();
 
         return {
           id: "shipment-1",
@@ -52,7 +56,10 @@ mock.module("@easypost/api", () => ({
           ],
         };
       },
-      retrieve: async () => observed,
+      retrieve: async () => {
+        if (retrieveError !== undefined) throw retrieveError;
+        return observed;
+      },
     };
 
     readonly Tracker = {
@@ -159,4 +166,100 @@ test("a previous purchase is read without another buy and a missing rate never f
   expect((await provider.inspectLabel(input)).state).toBe("unconfirmed");
   await expect(provider.buyLabel(input)).rejects.toThrow();
   expect(calls).toHaveLength(0);
+});
+
+const easyPostError = (statusCode: number, code: string) =>
+  Object.assign(new Error(`${code} from EasyPost`), { code, statusCode });
+
+describe("EasyPost failures say what they mean", () => {
+  const address = {
+    city: "Austin",
+    country: "US",
+    name: "Shop",
+    state: "TX",
+    street1: "1 Main",
+    zip: "78701",
+  };
+  const rateInput = {
+    from: address,
+    parcel: { heightIn: 1, lengthIn: 1, weightOz: 1, widthIn: 1 },
+    to: address,
+  } as never;
+
+  test("statuses read as what they mean; a 402 is a used-up balance", async () => {
+    const { createEasyPostProvider } = await import("./index");
+    const provider = createEasyPostProvider({ apiKey: "key" });
+    expect(provider.name).toBe("easypost");
+    for (const [status, code, kind] of [
+      [401, "APIKEY.INACTIVE", "credentials"],
+      [402, "PAYMENT_REQUIRED", "allowance"],
+      [429, "RATE_LIMITED", "busy"],
+      [503, "SERVICE.UNAVAILABLE", "down"],
+      [422, "ADDRESS.VERIFY.FAILURE", "rejected"],
+    ] as const) {
+      createAnswer = () => {
+        throw easyPostError(status, code);
+      };
+      const error = await provider.rates(rateInput).catch((e: unknown) => e);
+      expect([code, Reflect.get(error as object, "commerceFailure")]).toEqual([
+        code,
+        kind,
+      ]);
+      // Marked in place: the SDK's own fields are untouched.
+      expect(Reflect.get(error as object, "statusCode")).toBe(status);
+    }
+    createAnswer = undefined;
+  });
+
+  test("a shipment where every carrier failed is an error, not 'no rates'", async () => {
+    const { createEasyPostProvider, EasyPostRatesError } =
+      await import("./index");
+    const provider = createEasyPostProvider({ apiKey: "key" });
+    createAnswer = () => ({
+      id: "shp_1",
+      messages: [
+        {
+          carrier: "UPS",
+          message: "Invalid account credentials",
+          type: "rate_error",
+        },
+        { carrier: "USPS", message: "Service unavailable", type: "rate_error" },
+      ],
+      rates: [],
+    });
+    const error = await provider.rates(rateInput).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(EasyPostRatesError);
+    expect(
+      (error as InstanceType<typeof EasyPostRatesError>).message,
+    ).toContain("UPS: Invalid account credentials");
+    expect(
+      (error as InstanceType<typeof EasyPostRatesError>).commerceFailure,
+    ).toBe("credentials");
+    // Buying the cheapest of nothing says why, instead of a TypeError.
+    expect(
+      await provider.buyCheapestLabel(rateInput).catch((e: unknown) => e),
+    ).toBeInstanceOf(EasyPostRatesError);
+    createAnswer = undefined;
+  });
+
+  test("no rates and no reasons is a real empty answer", async () => {
+    const { createEasyPostProvider } = await import("./index");
+    createAnswer = () => ({ id: "shp_2", rates: [] });
+    expect(
+      await createEasyPostProvider({ apiKey: "key" }).rates(rateInput),
+    ).toEqual([]);
+    createAnswer = undefined;
+  });
+
+  test("an inspection that can't ask EasyPost says why", async () => {
+    const { createEasyPostProvider } = await import("./index");
+    retrieveError = easyPostError(401, "APIKEY.INACTIVE");
+    expect(
+      await createEasyPostProvider({ apiKey: "key" }).inspectLabel({
+        rateId: "rate_1",
+        shipmentId: "shp_1",
+      }),
+    ).toMatchObject({ failure: "credentials", state: "unavailable" });
+    retrieveError = undefined;
+  });
 });

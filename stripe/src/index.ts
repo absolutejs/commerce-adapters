@@ -339,76 +339,74 @@ const toAddress = (
 const readStripeSettlement = async (stripe: Stripe, reference: string) => {
   const provider = "stripe" as const;
   const ambiguous = { provider, state: "ambiguous" } as const;
-  try {
-    const session = await stripe.checkout.sessions.retrieve(reference, {
-      expand: ["payment_intent.latest_charge"],
-    });
-    const intent = session.payment_intent;
-    const amount = session.amount_total;
-    if (
-      session.id !== reference ||
-      session.mode !== "payment" ||
-      amount === null ||
-      !Number.isSafeInteger(amount) ||
-      !session.currency
-    )
-      return ambiguous;
-    const base = {
-      provider,
-      reference,
-      merchantOrderId: session.metadata?.checkoutIntentId,
-      ownerKey: session.metadata?.ownerKey,
-      live: session.livemode,
-      amountCents: amount,
-      currency: session.currency,
-      customerName: session.customer_details?.name,
-      customerEmail: session.customer_details?.email,
-      shippingAddress: toAddress(session.customer_details),
-    };
-    if (session.status === "expired")
-      return { ...base, state: "failed" } as const;
-    if (session.payment_status === "unpaid")
-      return { ...base, state: "pending" } as const;
-    if (session.status !== "complete") return ambiguous;
-    if (
-      session.payment_status === "no_payment_required" &&
-      amount === 0 &&
-      !intent
-    )
-      return { ...base, state: "paid" } as const;
-    if (
-      session.payment_status !== "paid" ||
-      !intent ||
-      typeof intent === "string" ||
-      intent.livemode !== session.livemode ||
-      intent.status !== "succeeded" ||
-      intent.amount_received !== amount ||
-      intent.currency !== session.currency
-    )
-      return ambiguous;
-    const charge = intent.latest_charge;
-    if (
-      !charge ||
-      typeof charge === "string" ||
-      charge.payment_intent !== intent.id ||
-      charge.livemode !== session.livemode ||
-      charge.currency !== session.currency ||
-      charge.amount_captured !== amount ||
-      charge.status !== "succeeded" ||
-      !charge.paid ||
-      !charge.captured
-    )
-      return ambiguous;
-    const state =
-      charge.disputed === false &&
-      charge.refunded === false &&
-      charge.amount_refunded === 0
-        ? ("paid" as const)
-        : ("reversed" as const);
-    return { ...base, state, paymentId: intent.id };
-  } catch {
-    return { provider, state: "unavailable" } as const;
-  }
+  // A failed read is thrown, not answered "unavailable": commerce treats it
+  // as unavailable all the same, and records why from stripe-node's error.
+  const session = await stripe.checkout.sessions.retrieve(reference, {
+    expand: ["payment_intent.latest_charge"],
+  });
+  const intent = session.payment_intent;
+  const amount = session.amount_total;
+  if (
+    session.id !== reference ||
+    session.mode !== "payment" ||
+    amount === null ||
+    !Number.isSafeInteger(amount) ||
+    !session.currency
+  )
+    return ambiguous;
+  const base = {
+    provider,
+    reference,
+    merchantOrderId: session.metadata?.checkoutIntentId,
+    ownerKey: session.metadata?.ownerKey,
+    live: session.livemode,
+    amountCents: amount,
+    currency: session.currency,
+    customerName: session.customer_details?.name,
+    customerEmail: session.customer_details?.email,
+    shippingAddress: toAddress(session.customer_details),
+  };
+  if (session.status === "expired")
+    return { ...base, state: "failed" } as const;
+  if (session.payment_status === "unpaid")
+    return { ...base, state: "pending" } as const;
+  if (session.status !== "complete") return ambiguous;
+  if (
+    session.payment_status === "no_payment_required" &&
+    amount === 0 &&
+    !intent
+  )
+    return { ...base, state: "paid" } as const;
+  if (
+    session.payment_status !== "paid" ||
+    !intent ||
+    typeof intent === "string" ||
+    intent.livemode !== session.livemode ||
+    intent.status !== "succeeded" ||
+    intent.amount_received !== amount ||
+    intent.currency !== session.currency
+  )
+    return ambiguous;
+  const charge = intent.latest_charge;
+  if (
+    !charge ||
+    typeof charge === "string" ||
+    charge.payment_intent !== intent.id ||
+    charge.livemode !== session.livemode ||
+    charge.currency !== session.currency ||
+    charge.amount_captured !== amount ||
+    charge.status !== "succeeded" ||
+    !charge.paid ||
+    !charge.captured
+  )
+    return ambiguous;
+  const state =
+    charge.disputed === false &&
+    charge.refunded === false &&
+    charge.amount_refunded === 0
+      ? ("paid" as const)
+      : ("reversed" as const);
+  return { ...base, state, paymentId: intent.id };
 };
 
 /** Build a `PaymentProvider` backed by Stripe (stripe-node, Basil API). */
@@ -988,19 +986,16 @@ export const createStripePayment = (
   const normalizeSession = async (
     session: Stripe.Checkout.Session,
   ): Promise<CheckoutSession> => {
-    let lineItems: CheckoutSession["lineItems"] = [];
-    try {
-      const items = await stripe.checkout.sessions.listLineItems(session.id, {
-        limit: LINE_ITEM_LIMIT,
-      });
-      lineItems = items.data.map((line) => ({
-        amountTotalCents: line.amount_total ?? 0,
-        name: line.description ?? "Item",
-        quantity: line.quantity ?? 1,
-      }));
-    } catch (error) {
-      console.error("Stripe listLineItems failed:", error);
-    }
+    // A failed lookup is thrown, never an order with no items: the event is
+    // retried by Stripe, and the success page can ask again.
+    const items = await stripe.checkout.sessions.listLineItems(session.id, {
+      limit: LINE_ITEM_LIMIT,
+    });
+    const lineItems: CheckoutSession["lineItems"] = items.data.map((line) => ({
+      amountTotalCents: line.amount_total ?? 0,
+      name: line.description ?? "Item",
+      quantity: line.quantity ?? 1,
+    }));
 
     const details = session.customer_details;
 
@@ -1258,7 +1253,12 @@ export const createStripePayment = (
       event.type.startsWith("invoice.") ||
       event.type.startsWith("customer.subscription.")
     )
-      throw Error("Use verifySubscriptionEvent for subscription notifications");
+      throw Object.assign(
+        Error("Use verifySubscriptionEvent for subscription notifications"),
+        // Verified, but sent to the payment-event handler: a routing setup
+        // problem, not a forged request.
+        { commerceFailure: "rejected" as const },
+      );
     const session = event.data.object as Stripe.Checkout.Session;
 
     return {
@@ -1282,6 +1282,7 @@ export const createStripePayment = (
   };
 
   return {
+    name: "stripe",
     ...membershipControls(stripe, config.membershipItems),
     ...renewalControls(stripe, config.membershipItems),
     createCheckout,

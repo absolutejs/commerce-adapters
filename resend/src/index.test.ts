@@ -62,8 +62,13 @@ describe("Commerce Resend email provider", () => {
         to: "buyer@example.com",
       }),
     ).resolves.toBeUndefined();
+    // The host's tracker gets what the failure means, with Resend's own
+    // error as the cause.
     expect(reported).toEqual([
-      expect.objectContaining({ message: "provider unavailable" }),
+      expect.objectContaining({
+        cause: expect.objectContaining({ message: "provider unavailable" }),
+        commerceFailure: "down",
+      }),
     ]);
   });
 });
