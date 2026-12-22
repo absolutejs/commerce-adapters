@@ -7,6 +7,7 @@
 import { watch as fsWatch } from "node:fs";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createSocket, type Socket as UdpSocket } from "node:dgram";
+import { timingSafeEqual } from "node:crypto";
 import { join } from "node:path";
 import {
   DEFAULT_ALERT_PORT,
@@ -117,6 +118,9 @@ export type Watcher = {
   kind: TelemetryKind;
   /** What the shop should be told to configure, in one line. */
   describe: string;
+  /** Set when the watcher can't do its job (a port it couldn't listen on).
+   *  Sent to the server in the heartbeat, so machine health shows it. */
+  problem?: string;
   stop: () => Promise<void>;
 };
 
@@ -495,6 +499,7 @@ const startZebraWatcher = async (
 
   // Printers configured to dial the bridge instead land on the alert port.
   const route: AlertRoute = { handle: consume, host: source.host };
+  let alertProblem: string | undefined;
   let listener = alertListeners.get(alertPort);
   if (!listener) {
     const routes = new Set<AlertRoute>();
@@ -513,15 +518,17 @@ const startZebraWatcher = async (
       listener = { routes, server };
       alertListeners.set(alertPort, listener);
     } catch (error) {
-      options.log?.(
-        `cannot listen for printer alerts on ${alertPort}: ${errorMessage(error)}`,
-      );
+      alertProblem = `cannot listen for printer alerts on ${alertPort}: ${errorMessage(error)}`;
+      options.log?.(alertProblem);
     }
   }
   listener?.routes.add(route);
 
   return {
-    describe: `holding ${source.host}:${port} open for unsolicited alerts and listening on ${alertPort}; configure the printer with ~SX`,
+    ...(alertProblem && { problem: alertProblem }),
+    describe: alertProblem
+      ? `NOT receiving alerts from ${source.host}: ${alertProblem}`
+      : `holding ${source.host}:${port} open for unsolicited alerts and listening on ${alertPort}; configure the printer with ~SX`,
     kind: "raw-tcp-status",
     machineId,
     stop: async () => {
@@ -599,6 +606,7 @@ const startSnmpWatcher = async (
     },
     host: source.host,
   };
+  let trapProblem: string | undefined;
   let listener = trapListeners.get(trapPort);
   if (!listener) {
     const routes = new Set<TrapRoute>();
@@ -641,17 +649,19 @@ const startSnmpWatcher = async (
       listener = { routes, server };
       trapListeners.set(trapPort, listener);
     } catch (error) {
-      options.log?.(
-        `cannot listen for SNMP traps on ${trapPort}: ${errorMessage(error)}${
-          trapPort < 1024 ? " (ports below 1024 need root)" : ""
-        }`,
-      );
+      trapProblem = `cannot listen for SNMP traps on ${trapPort}: ${errorMessage(error)}${
+        trapPort < 1024 ? " (ports below 1024 need root)" : ""
+      }`;
+      options.log?.(trapProblem);
     }
   }
   listener?.routes.add(route);
 
   return {
-    describe: `listening for SNMP traps from ${source.host} on UDP ${trapPort}; point the printer's trap destination at this PC`,
+    ...(trapProblem && { problem: trapProblem }),
+    describe: trapProblem
+      ? `NOT receiving traps from ${source.host}: ${trapProblem}`
+      : `listening for SNMP traps from ${source.host} on UDP ${trapPort}; point the printer's trap destination at this PC`,
     kind: "snmp-printer",
     machineId,
     stop: async () => {
@@ -667,6 +677,16 @@ const startSnmpWatcher = async (
 };
 
 // ----------------------------------------------------------------- webhook
+
+/** Constant-time compare, so a wrong secret can't be guessed a byte at a time
+ *  from how long the answer takes. */
+const sameSecret = (given: string | null, secret: string) => {
+  if (given === null) return false;
+  const left = new TextEncoder().encode(given);
+  const right = new TextEncoder().encode(secret);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+};
 
 const bunServe: HttpServe = async ({ onRequest, port }) => {
   const server = Bun.serve({ fetch: (request) => onRequest(request), port });
@@ -776,6 +796,7 @@ const startWebhookWatcher = async (
     path,
     secret: source.webhookSecret,
   };
+  let webhookProblem: string | undefined;
   let entry = webhookServers.get(port);
   if (!entry) {
     const routes = new Map<string, WebhookRoute>();
@@ -785,10 +806,15 @@ const startWebhookWatcher = async (
           const url = new URL(request.url);
           const target = routes.get(url.pathname);
           if (!target) return new Response("no such machine", { status: 404 });
+          // Machine software often takes only a URL, so the secret may ride
+          // in the query; either way it's compared in constant time.
           if (
             target.secret !== undefined &&
-            request.headers.get("x-telemetry-secret") !== target.secret &&
-            url.searchParams.get("secret") !== target.secret
+            !sameSecret(
+              request.headers.get("x-telemetry-secret"),
+              target.secret,
+            ) &&
+            !sameSecret(url.searchParams.get("secret"), target.secret)
           ) {
             return new Response("bad secret", { status: 401 });
           }
@@ -807,15 +833,17 @@ const startWebhookWatcher = async (
       entry = { routes, server };
       webhookServers.set(port, entry);
     } catch (error) {
-      options.log?.(
-        `cannot serve telemetry webhooks on ${port}: ${errorMessage(error)}`,
-      );
+      webhookProblem = `cannot serve telemetry webhooks on ${port}: ${errorMessage(error)}`;
+      options.log?.(webhookProblem);
     }
   }
   entry?.routes.set(path, route);
 
   return {
-    describe: `serving http://<this-pc>:${port}${path} — paste that into the machine software's notification settings`,
+    ...(webhookProblem && { problem: webhookProblem }),
+    describe: webhookProblem
+      ? `NOT serving webhooks for ${machineId}: ${webhookProblem}`
+      : `serving http://<this-pc>:${port}${path} — paste that into the machine software's notification settings`,
     kind: "http-status",
     machineId,
     stop: async () => {
@@ -854,6 +882,8 @@ export type TelemetryHub = {
   /** Reconcile the running watchers with the sources the server pushed down. */
   set: (bindings: TelemetryBinding[]) => Promise<void>;
   running: () => Watcher[];
+  /** What the running watchers can't do, one line each, for the heartbeat. */
+  problems: () => string[];
   stop: () => Promise<void>;
 };
 
@@ -865,6 +895,10 @@ export const createTelemetryHub = (options: WatcherOptions): TelemetryHub => {
   const watchers = new Map<string, Watcher>();
 
   return {
+    problems: () =>
+      [...watchers.values()].flatMap((watcher) =>
+        watcher.problem ? [`${watcher.machineId}: ${watcher.problem}`] : [],
+      ),
     running: () => [...watchers.values()],
     set: async (bindings) => {
       const wanted = new Map(

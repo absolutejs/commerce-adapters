@@ -259,6 +259,26 @@ Protocol:
   agent needs no extra round-trip. It is supported, but it is not the default
   path and it is the only place anything is polled.
 
+## Health (`@absolutejs/commerce-machines/health`)
+
+`createMachineHealthChecks({ store, bridges })` gives `@absolutejs/health` two checks, read from the bridge store when they run (nothing polls):
+
+```ts
+import { createMachineHealthChecks } from "@absolutejs/commerce-machines/health";
+
+const checks = createMachineHealthChecks({
+  bridges: () => listBridgeIds(db),
+  store: bridgeStore,
+});
+```
+
+| Check              | Fails or warns when                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `machines_bridges` | A bridge is offline (or never connected) with jobs waiting: fails. Offline with nothing waiting, or reporting problems (a port it couldn't listen on, a watcher that couldn't start): warns.   |
+| `machines_jobs`    | Jobs queued over `stuckAfterMs` (10 min) while the bridge is online, or the last 3 jobs failed: fails. A failure in the last hour, or a job claimed over 15 min ago and never reported: warns. |
+
+Every successful send now says how far it got, with `delivery`. Only `written` (a folder) means the work is done. `sent` means the device took the bytes (raw TCP never confirms printing); `queued` means a print queue, PrintNode or a bridge has the job; `manual` means nothing was sent and someone loads the file by hand.
+
 ## License
 
 Apache-2.0.

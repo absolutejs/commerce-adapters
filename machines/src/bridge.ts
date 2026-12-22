@@ -33,8 +33,17 @@ export const BRIDGE_ACTION_KINDS: BridgeActionKind[] = [
   "os-print",
 ];
 
+/** How far a successful send got. Only `written` means the work is done:
+ *  `sent` is bytes the device accepted (it never confirms printing),
+ *  `queued` is a spooler, print service or bridge holding the job, and
+ *  `manual` means nothing was sent: someone loads the file by hand. */
+export type SendDelivery = "written" | "sent" | "queued" | "manual";
+
+const DELIVERIES: readonly string[] = ["written", "sent", "queued", "manual"];
+
 export type SendResult =
-  { ok: true; detail: string; jobId?: string } | { ok: false; error: string };
+  | { ok: true; detail: string; jobId?: string; delivery?: SendDelivery }
+  | { ok: false; error: string };
 
 export type BridgeFile = {
   filename: string;
@@ -65,6 +74,10 @@ export type BridgeInfo = {
   printers?: string[];
   /** Telemetry paths this agent can watch (absent on pre-0.2 agents). */
   telemetry?: TelemetryKind[];
+  /** What the agent can't do right now, in words for the shop: a port it
+   *  couldn't listen on, a watcher that couldn't start. Empty when healthy;
+   *  absent on older agents. */
+  problems?: string[];
 };
 
 export type BridgeStatus = {
@@ -152,7 +165,13 @@ export const isBridgeJob = (value: unknown): value is BridgeJob => {
 export const isSendResult = (value: unknown): value is SendResult => {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
-  if (record.ok === true) return typeof record.detail === "string";
+  if (record.ok === true)
+    return (
+      typeof record.detail === "string" &&
+      (record.delivery === undefined ||
+        (typeof record.delivery === "string" &&
+          DELIVERIES.includes(record.delivery)))
+    );
   if (record.ok === false) return typeof record.error === "string";
 
   return false;

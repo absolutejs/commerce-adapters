@@ -159,6 +159,12 @@ and probe argument parsing.
 Until a path is confirmed on the shop's actual machine, leave that machine on
 `manual`: it measures nothing, and it says so.
 
+## Health
+
+The agent reports what it can't do in every heartbeat (`info.problems`): a port it couldn't listen on for webhooks, printer alerts or SNMP traps, or telemetry that couldn't be set up. The watcher then describes itself as NOT serving rather than claiming to listen. `@absolutejs/commerce-machines/health` shows these problems on the server, along with offline bridges and stuck or failing jobs.
+
+A job runs once. If its result can't be reported, the agent keeps the result and reports it again when the job comes back, rather than printing a second time. This holds while the agent keeps running: after a restart it has nothing to replay, so a job whose report never landed runs again. os-print and raw TCP say what they know (the print queue has the job, or the printer took the bytes), never "printed". The webhook secret is compared in constant time.
+
 ## License
 
 Apache-2.0.

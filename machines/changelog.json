@@ -5,6 +5,39 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "A successful send says how far it got (delivery: written, sent, queued or manual): raw TCP no longer reads as printed, a download no longer reads as delivered, and IPP says accepted",
+					"symbols": [
+						"SendResult",
+						"SendDelivery",
+						"createTransports",
+						"sendRawTcp"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "BridgeInfo carries problems: what the agent can't do right now, such as a port it couldn't listen on",
+					"symbols": [
+						"BridgeInfo",
+						"isSendResult"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Machine health (./health): offline bridges with work waiting, problems the bridge reports, jobs stuck in the queue or never reported, and failures in a row",
+					"symbols": [
+						"createMachineHealthChecks",
+						"MachineHealthOptions",
+						"MachineHealthCheckName"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.3.0-beta.6"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Lay designs out on a roll of film, with a place for every piece"
 				}
