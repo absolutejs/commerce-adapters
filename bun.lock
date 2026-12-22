@@ -10,7 +10,7 @@
     },
     "bridge": {
       "name": "@absolutejs/machines-bridge",
-      "version": "0.2.0-beta.3",
+      "version": "0.2.0-beta.4",
       "bin": {
         "absolutejs-machines-bridge": "./dist/cli.js",
       },
@@ -125,7 +125,7 @@
     },
     "resend": {
       "name": "@absolutejs/commerce-resend",
-      "version": "0.19.19-beta.7",
+      "version": "0.19.19-beta.8",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "resend": "6.18.0",

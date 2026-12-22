@@ -7,6 +7,9 @@ export type ResendConfig = {
   apiKey: string;
   /** Verified-domain sender, e.g. "The Embroidery Place <hi@shop.com>". */
   from: string;
+  /** Where a customer's reply goes when the sender cannot receive mail,
+   *  e.g. the shop's own inbox. */
+  replyTo?: string | string[];
   /** Route provider failures into the host's safe error tracker. */
   onError?: (error: unknown) => void;
   /** Use this client instead of one built from `apiKey` (tests). */
@@ -41,7 +44,13 @@ export const createResendEmailProvider = (
     name: "resend",
     async send({ to, subject, html }: EmailMessage) {
       const answer = await resend.emails
-        .send({ from: config.from, html, subject, to })
+        .send({
+          from: config.from,
+          html,
+          subject,
+          to,
+          ...(config.replyTo ? { replyTo: config.replyTo } : {}),
+        })
         .catch((error: unknown) => {
           throw resendFailure(error);
         });

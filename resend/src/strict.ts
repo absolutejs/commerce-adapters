@@ -13,6 +13,8 @@ export type ResendStrictMessage = {
 export const createStrictResendSender = (config: {
   apiKey: string;
   from: string;
+  /** Where a customer's reply goes when the sender cannot receive mail. */
+  replyTo?: string | string[];
   client?: Pick<Resend, "emails">;
 }) => {
   const client = config.client ?? new Resend(config.apiKey);
@@ -26,6 +28,7 @@ export const createStrictResendSender = (config: {
           to: message.to,
           subject: message.subject,
           html: message.html,
+          ...(config.replyTo ? { replyTo: config.replyTo } : {}),
         },
         { idempotencyKey: message.idempotencyKey },
       )

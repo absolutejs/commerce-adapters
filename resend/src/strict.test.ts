@@ -26,3 +26,28 @@ test("strict delivery surfaces provider failure and preserves idempotency", asyn
   ).rejects.toThrow();
   expect((seen[0] as unknown[])[1]).toEqual({ idempotencyKey: "stable-1" });
 });
+
+test("replies go to the reply-to address when one is set", async () => {
+  const seen: unknown[] = [];
+  const client = {
+    emails: {
+      send: async (...args: unknown[]) => {
+        seen.push(args[0]);
+        return { data: { id: "email-1" }, error: null };
+      },
+    },
+  } as unknown as Pick<Resend, "emails">;
+  const send = createStrictResendSender({
+    apiKey: "test",
+    from: "orders@example.com",
+    replyTo: "shop@example.com",
+    client,
+  });
+  await send({
+    to: "to@example.com",
+    subject: "Test",
+    html: "Test",
+    idempotencyKey: "stable-2",
+  });
+  expect(seen[0]).toMatchObject({ replyTo: "shop@example.com" });
+});
