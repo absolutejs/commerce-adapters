@@ -251,4 +251,4 @@ export type {
   SquarePaymentsConfig,
   SquareTaxRule,
 } from "./payments";
-export { SquareRequestError } from "./request";
+export { SquareRequestError, squareFailureFor } from "./request";

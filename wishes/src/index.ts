@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type {
 	Address,
 	CheckoutLineItem,
-	CheckoutTotals
+	CheckoutTotals,
+	CommerceFailureKind
 } from '@absolutejs/commerce';
 import { verifyWishesSaleReport, verifyWishesDeclineReport } from './query';
 
@@ -91,11 +92,62 @@ const addressFields = (
 	);
 };
 
+const CREDENTIAL_WORDS =
+	/authentication failed|invalid (?:security|api|private) key|security key|unauthori[sz]ed/iu;
+
+/** What a Wishes failure means for `@absolutejs/commerce/health`, from the
+ *  HTTP status and the gateway's own words. */
+export const wishesFailureFor = (facts: {
+	status?: number;
+	words?: string;
+	error?: unknown;
+}): CommerceFailureKind => {
+	if (facts.words && CREDENTIAL_WORDS.test(facts.words)) return 'credentials';
+	if (facts.status === undefined) {
+		const name = facts.error instanceof Error ? facts.error.name : '';
+		return name === 'TimeoutError' ? 'timeout' : 'down';
+	}
+	if (facts.status === 401 || facts.status === 403) return 'credentials';
+	if (facts.status === 429) return 'busy';
+	if (facts.status === 408 || facts.status === 504) return 'timeout';
+	if (facts.status >= 500) return 'down';
+	if (facts.status >= 400) return 'rejected';
+	return 'error';
+};
+
 /** Only a documented response=2 proves a decline; network/system errors remain unknown. */
 export class WishesTransactionError extends Error {
-	constructor(public readonly outcome: 'declined' | 'unknown', public readonly responseCode = '') {
-		super(outcome === 'declined' ? 'The card was declined. Use another payment method.' : 'The payment result is not confirmed. Reconcile before retrying.');
+	/** For `@absolutejs/commerce/health`: a decline is the gateway working. */
+	readonly commerceFailure: CommerceFailureKind | 'declined';
+	constructor(
+		public readonly outcome: 'declined' | 'unknown',
+		public readonly responseCode = '',
+		facts: { status?: number; words?: string; error?: unknown } = {},
+	) {
+		super(
+			outcome === 'declined'
+				? 'The card was declined. Use another payment method.'
+				: `The payment result is not confirmed. Reconcile before retrying.${facts.words ? ` (${facts.words})` : ''}`,
+			facts.error === undefined ? undefined : { cause: facts.error }
+		);
 		this.name = 'WishesTransactionError';
+		this.commerceFailure =
+			outcome === 'declined' ? 'declined' : wishesFailureFor(facts);
+	}
+}
+
+/** A payment report that couldn't be fetched, with why. */
+export class WishesReportError extends Error {
+	readonly commerceFailure: CommerceFailureKind;
+	readonly status: number | undefined;
+	constructor(
+		message: string,
+		facts: { status?: number; words?: string; error?: unknown }
+	) {
+		super(message, facts.error === undefined ? undefined : { cause: facts.error });
+		this.name = 'WishesReportError';
+		this.status = facts.status;
+		this.commerceFailure = wishesFailureFor(facts);
 	}
 }
 
@@ -115,16 +167,54 @@ export const createWishesPayment = (config: WishesConfig) => {
 			headers: { 'content-type': 'application/x-www-form-urlencoded' },
 			method: 'POST',
 			signal: AbortSignal.timeout(30_000)
+		}).catch((error: unknown) => {
+			throw new WishesTransactionError('unknown', '', { error });
 		});
 		const transaction = parseWishesTransactionResponse(
-			await response.text()
+			await response.text().catch(() => '')
 		);
 		if (!response.ok || !transaction.succeeded)
-			throw new WishesTransactionError(response.ok && transaction.raw.response === '2' ? 'declined' : 'unknown', transaction.responseCode);
+			throw new WishesTransactionError(
+				response.ok && transaction.raw.response === '2' ? 'declined' : 'unknown',
+				transaction.responseCode,
+				{ status: response.status, words: transaction.responseText }
+			);
 		if (transaction.orderId && transaction.orderId !== values.orderid)
 			throw new WishesTransactionError('unknown');
 
 		return transaction;
+	};
+
+	/** The gateway's transaction report for one order. Times out like the
+	 *  transaction calls, and a refused key or outage says so. */
+	const readReport = async (orderId: string) => {
+		const response = await fetcher(config.queryUrl ?? WISHES_QUERY_URL, {
+			body: new URLSearchParams({
+				order_id: orderId,
+				report_type: 'transaction',
+				security_key: config.privateKey
+			}),
+			headers: { 'content-type': 'application/x-www-form-urlencoded' },
+			method: 'POST',
+			signal: AbortSignal.timeout(30_000)
+		}).catch((error: unknown) => {
+			throw new WishesReportError(
+				'Payment report could not be retrieved: the gateway could not be reached',
+				{ error }
+			);
+		});
+		const text = await response.text().catch(() => '');
+		const refusal = /<error_response>([^<]*)<\/error_response>|<error>([^<]*)<\/error>/iu.exec(text);
+		if (!response.ok || refusal)
+			throw new WishesReportError(
+				`Payment report could not be retrieved (${response.status})${refusal ? `: ${refusal[1] ?? refusal[2]}` : ''}`,
+				{
+					status: response.ok ? 400 : response.status,
+					words: refusal ? (refusal[1] ?? refusal[2]) : text.slice(0, 200)
+				}
+			);
+
+		return text;
 	};
 
 	return {
@@ -178,24 +268,9 @@ export const createWishesPayment = (config: WishesConfig) => {
 		}) => {
 			if (!/^[a-zA-Z0-9:_-]{1,160}$/u.test(expected.orderId))
 				throw new Error('Invalid order reference');
-			const response = await (config.fetch ?? fetch)(
-				config.queryUrl ?? WISHES_QUERY_URL,
-				{
-					body: new URLSearchParams({
-						order_id: expected.orderId,
-						report_type: 'transaction',
-						security_key: config.privateKey
-					}),
-					headers: {
-						'content-type': 'application/x-www-form-urlencoded'
-					},
-					method: 'POST'
-				}
-			);
-			if (!response.ok)
-				throw new Error('Payment report could not be retrieved');
+			const report = await readReport(expected.orderId);
 
-			return verifyWishesSaleReport(await response.text(), expected);
+			return verifyWishesSaleReport(report, expected);
 		},
 		verifyDecline: async (expected: {
 			orderId: string;
@@ -203,24 +278,9 @@ export const createWishesPayment = (config: WishesConfig) => {
 		}) => {
 			if (!/^[a-zA-Z0-9:_-]{1,160}$/u.test(expected.orderId))
 				throw new Error('Invalid order reference');
-			const response = await (config.fetch ?? fetch)(
-				config.queryUrl ?? WISHES_QUERY_URL,
-				{
-					body: new URLSearchParams({
-						order_id: expected.orderId,
-						report_type: 'transaction',
-						security_key: config.privateKey
-					}),
-					headers: {
-						'content-type': 'application/x-www-form-urlencoded'
-					},
-					method: 'POST'
-				}
-			);
-			if (!response.ok)
-				throw new Error('Payment report could not be retrieved');
+			const report = await readReport(expected.orderId);
 
-			return verifyWishesDeclineReport(await response.text(), expected);
+			return verifyWishesDeclineReport(report, expected);
 		}
 	};
 };

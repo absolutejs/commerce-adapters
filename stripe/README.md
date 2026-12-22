@@ -177,3 +177,18 @@ node runner.mjs
 Use `node runner.mjs --headed` to observe the flow. The private fixture pins published versions in its own package.json and bun.lock. Update both to test a new release. It uses the real Payment Element, a local loopback page and an in-memory PostgreSQL database. It exercises a decline and retry, response loss after Commerce commits, a page refresh, Stripe test authentication and redirect recovery. The redirect case explicitly requests a full Stripe.js return so the page must consume and remove the setup parameters. The shipped helper normally requests redirects only when required.
 
 Keep Save clear of the resizing payment form. The fixture checks that the submit handler actually runs before waiting for confirmation. It verifies the SetupIntent and subscription against Stripe and checks a second subscription and the customer default after each change. It deletes the test clock and archives the test price and product in cleanup. After a forced shutdown inspect the sandbox for leftover Commerce browser fixtures. Repeat the flow on your own HTTPS origin to verify your authentication, routing and cookie settings.
+
+## Health
+
+Covered by `@absolutejs/commerce/health` (`commerce_checkout`, `commerce_payments`, `commerce_webhooks`, `commerce_renewals`). The provider is named `stripe`, so it's judged by itself. Commerce reads stripe-node's error `type` and status:
+
+- A refused key fails at once.
+- A used-up account (402, not a card decline) is `allowance`.
+- `StripeConnectionError` is `down`.
+- A declined card is the provider working.
+
+Nothing is swallowed:
+
+- A failed line-item lookup is thrown instead of returning a paid session with no items, and Stripe retries the event.
+- `readSettlement` throws when it can't ask Stripe. Commerce treats that as unavailable, as before, and records why.
+- A subscription event sent to the payment-event handler is marked `rejected`: a routing setup problem, not a forgery.

@@ -21,3 +21,7 @@ Mappings preserve embroidery, DTF, digital print, screen print and sublimation. 
 ## Reconciliation
 
 Use `createDubowFulfillment(config, orderConfig)` with the server-controlled customer configuration. The provider validates and serializes one order, submits once and looks up the customer PO independently. It requires a single authenticated order with matching CustomerID and PO or OrderID. `getOrderByExternalId` queries the PO. `getOrder` queries the numeric Dubow order ID. A failed lookup never submits. A partial shipment remains open. Check ambiguous orders directly with the provider before taking any further action.
+
+## Health
+
+Covered by `@absolutejs/commerce/health`: the catalog and fulfillment providers both have the `id` `dubow`, so each is judged by itself. Every failure is a `DubowRequestError` with the HTTP `status` and `commerceFailure`. A refused user ID or password, which Dubow reports inside a 200 (`Authorization.IsAuthenticated: false`), is `credentials` and fails at once. You also get `busy`, `timeout`, and `down` for Dubow unreachable or failing. A body that isn't JSON, or an order lookup or submission Dubow doesn't confirm, is `invalid`. A failed product-list load is retried on the next call, not kept.

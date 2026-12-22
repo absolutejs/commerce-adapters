@@ -17,6 +17,7 @@ import {
 } from "@absolutejs/execution";
 import {
   createCustomCatRequest,
+  CustomCatRequestError,
   record,
   stringValue,
   type JsonRecord,
@@ -28,6 +29,7 @@ import {
 } from "./constants";
 
 export * from "./catalog";
+export { CustomCatRequestError } from "./client";
 export * from "./constants";
 
 export const customCatEffectAdapterDescriptor: EffectAdapterDescriptor = {
@@ -222,19 +224,43 @@ export const createCustomCatFulfillment = (
       );
 
       if (!record(payload))
-        throw new Error("CustomCat order response is malformed");
+        throw new CustomCatRequestError(
+          "CustomCat order response is malformed",
+          "invalid",
+        );
+      // An answer without the order's status says nothing about whether it
+      // was cancelled: ask CustomCat for the order instead of guessing.
+      if (!stringValue(payload.ORDER_STATUS ?? payload.status).trim())
+        return read(providerOrderId, false);
 
       return normalizeOrder(payload, providerOrderId);
     },
     getOrder: (id) => read(id, false),
     getOrderByExternalId: (id) => read(id, true),
     id: "customcat",
+    /* CustomCat doesn't sign its webhooks, so a delivery is only a prompt:
+     * the order is read back from CustomCat's API and the event carries what
+     * CustomCat says now. A forged request can't move an order. */
     parseWebhook: async (webhookRequest): Promise<FulfillmentEvent> => {
-      const payload = (await webhookRequest.json()) as JsonRecord;
-      const normalized = normalizeOrder(
-        payload,
-        stringValue(payload.ORDER_ID ?? payload.order_id),
-      );
+      const payload: unknown = await webhookRequest.json().catch(() => null);
+      if (!record(payload))
+        throw new CustomCatRequestError(
+          "CustomCat webhook body is not a JSON object",
+          "rejected",
+        );
+      const reference =
+        stringValue(
+          payload.CUSTOMCAT_ORDER_ID ??
+            payload.customcat_order_id ??
+            payload.ORDER_ID ??
+            payload.order_id,
+        ).trim() || "";
+      if (!reference)
+        throw new CustomCatRequestError(
+          "CustomCat webhook names no order",
+          "rejected",
+        );
+      const normalized = await read(reference, false);
       const type =
         normalized.status === "shipped"
           ? "shipped"

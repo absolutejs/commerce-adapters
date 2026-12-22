@@ -1,3 +1,4 @@
+import type { CommerceFailureKind } from "@absolutejs/commerce";
 import {readSettlementReport} from "./settlement";
 import type {
   NmiCustomerReference,
@@ -73,6 +74,45 @@ export type NmiConfig = {
   ) => Promise<Response>;
 };
 
+const CREDENTIAL_WORDS =
+  /authentication failed|invalid (?:security|api) key|security key is not configured|api key is required|unauthori[sz]ed/iu;
+
+/** What an NMI failure means. Statuses stay as the gateway's recovery reads
+ *  them (an NMI refusal inside a 200 is kept as 502, "reconcile"); this says
+ *  whether it was a refused key, an outage or an unreadable answer. */
+export const nmiFailureFor = (error: NmiError): CommerceFailureKind => {
+  if (CREDENTIAL_WORDS.test(error.message)) return "credentials";
+  if (error.status === 0)
+    return /timed? ?out|TimeoutError|aborted/iu.test(error.message)
+      ? "timeout"
+      : "down";
+  if (error.status === 401 || error.status === 403) return "credentials";
+  if (error.status === 429) return "busy";
+  if (/invalid (?:JSON )?response|multiple transactions/iu.test(error.message))
+    return "invalid";
+  if (error.status === 408 || error.status === 504) return "timeout";
+  if (error.status >= 500) return "down";
+  return "rejected";
+};
+
+const withMeaning = <T,>(result: Result<T>): Result<T> => {
+  if (result.error && result.error.commerceFailure === undefined)
+    result.error.commerceFailure = nmiFailureFor(result.error);
+  return result;
+};
+
+/** A settlement that couldn't be read, thrown so commerce records why. */
+export class NmiRequestError extends Error {
+  readonly commerceFailure: CommerceFailureKind;
+  readonly status: number;
+  constructor(error: NmiError) {
+    super(error.message);
+    this.name = "NmiRequestError";
+    this.commerceFailure = error.commerceFailure ?? nmiFailureFor(error);
+    this.status = error.status;
+  }
+}
+
 const failure = (message: string, status: number): { data: null; error: NmiError } =>
   ({ data: null, error: { message, status } }) as const;
 
@@ -94,6 +134,9 @@ export const createNmiPayment = (config: NmiConfig) => {
   const send = (input: string | URL, init: RequestInit) =>
     (config.fetchImpl ?? fetch)(input, { ...init, redirect: "error" });
   const fetchReport = async (
+    filter: { orderId: string } | { transactionId: string },
+  ): Promise<Result<string>> => withMeaning(await fetchReportRaw(filter));
+  const fetchReportRaw = async (
     filter: { orderId: string } | { transactionId: string },
   ): Promise<Result<string>> => {
     const reference =
@@ -212,6 +255,12 @@ export const createNmiPayment = (config: NmiConfig) => {
     path: string,
     body: JsonObject,
     method = "POST",
+  ): Promise<Result<NmiTransaction>> =>
+    withMeaning(await requestRaw(path, body, method));
+  const requestRaw = async (
+    path: string,
+    body: JsonObject,
+    method = "POST",
   ): Promise<Result<NmiTransaction>> => {
     if (
       body.amount !== undefined &&
@@ -321,6 +370,10 @@ export const createNmiPayment = (config: NmiConfig) => {
   };
 
   const queryCustomer = async (
+    customerVaultId: string,
+  ): Promise<Result<NmiCustomerReference>> =>
+    withMeaning(await queryCustomerRaw(customerVaultId));
+  const queryCustomerRaw = async (
     customerVaultId: string,
   ): Promise<Result<NmiCustomerReference>> => {
     if (!enabled("vault")) return failure("NMI vault access disabled", 501);
@@ -458,7 +511,9 @@ export const createNmiPayment = (config: NmiConfig) => {
   return {
     async readSettlement(reference:string){
       const report=await fetchReport({transactionId:reference})
-      if(report.error)return {provider:"nmi",state:"unavailable"} as const
+      // Thrown, not answered: commerce treats it as "unavailable" all the
+      // same, and records why (a refused query key, an outage).
+      if(report.error)throw new NmiRequestError(report.error)
       return readSettlementReport(report.data,reference)
     },
     queryTransaction,

@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { ResendSendError, resendFailure } from "./failure";
 
 export type ResendStrictMessage = {
   to: string;
@@ -6,7 +7,9 @@ export type ResendStrictMessage = {
   html: string;
   idempotencyKey: string;
 };
-/** Durable outboxes must observe failures and reuse the same key within Resend's 24-hour window. */
+/** Durable outboxes must observe failures and reuse the same key within
+ *  Resend's 24-hour window. Failures are `ResendSendError`s that keep Resend's
+ *  code and status and say what they mean (`commerceFailure`). */
 export const createStrictResendSender = (config: {
   apiKey: string;
   from: string;
@@ -16,17 +19,25 @@ export const createStrictResendSender = (config: {
   return async (message: ResendStrictMessage): Promise<{ id: string }> => {
     if (!message.to || !message.idempotencyKey)
       throw new Error("Recipient and idempotency key are required");
-    const { data, error } = await client.emails.send(
-      {
-        from: config.from,
-        to: message.to,
-        subject: message.subject,
-        html: message.html,
-      },
-      { idempotencyKey: message.idempotencyKey },
-    );
-    if (error || !data?.id)
-      throw new Error("Email provider did not confirm delivery acceptance");
-    return { id: data.id };
+    const answer = await client.emails
+      .send(
+        {
+          from: config.from,
+          to: message.to,
+          subject: message.subject,
+          html: message.html,
+        },
+        { idempotencyKey: message.idempotencyKey },
+      )
+      .catch((error: unknown) => {
+        throw resendFailure(error);
+      });
+    if (answer.error) throw resendFailure(answer.error);
+    if (!answer.data?.id)
+      throw new ResendSendError(
+        "Resend answered without an email id, so delivery acceptance is unconfirmed",
+        { failure: "invalid" },
+      );
+    return { id: answer.data.id };
   };
 };

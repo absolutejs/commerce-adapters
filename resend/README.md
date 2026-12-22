@@ -28,6 +28,12 @@ await email.send({
 Sends are best-effort (errors logged, never thrown). Use the Resend test
 sender `onboarding@resend.dev` until your domain is verified.
 
+## Health
+
+Covered by `@absolutejs/commerce/health` (`commerce_email`), with no setup. `createResendEmailProvider` stays best-effort (a failed send is reported to `onError` and never thrown, so mail can't break fulfilment), but every failure is still recorded under the name `resend`, with what it means: a refused or restricted key (`credentials`), a used-up daily or monthly quota (`allowance`), rate limiting (`busy`), Resend unreachable or failing (`down`), or a message Resend refused (`rejected`). Wrapping it in `watchCommerceProvider` again is harmless.
+
+`createStrictResendSender` throws a `ResendSendError` with Resend's `code`, `status` and `commerceFailure`; an answer without an email id is `invalid`.
+
 ## License
 
 Apache-2.0.

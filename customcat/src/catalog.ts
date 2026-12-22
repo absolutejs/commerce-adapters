@@ -399,6 +399,10 @@ export const createCustomCatCatalog = (
           },
         ),
     );
+    // A failed load is not kept: the next call asks CustomCat again.
+    taxonomyRequest.catch(() => {
+      taxonomyRequest = undefined;
+    });
 
     return taxonomyRequest;
   };

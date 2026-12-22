@@ -5,6 +5,29 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Failed sends are recorded for commerce health (commerce_email) as what they mean, while the best-effort provider still never throws (ResendConfig takes an optional client)",
+					"symbols": [
+						"createResendEmailProvider",
+						"ResendConfig"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "ResendSendError keeps Resend's code and status and says what a failure means (commerceFailure); the strict sender throws it",
+					"symbols": [
+						"ResendSendError",
+						"resendFailure",
+						"createStrictResendSender"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.19.19-beta.7"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Expose direct provider configuration to Doctor without executing application code."
 				}

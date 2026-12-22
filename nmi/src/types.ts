@@ -1,5 +1,9 @@
+import type { CommerceFailureKind } from "@absolutejs/commerce";
+
 export type NmiError = {
   body?: unknown;
+  /** What the failure means, as `@absolutejs/commerce/health` reads it. */
+  commerceFailure?: CommerceFailureKind;
   endpoint?: string;
   message: string;
   status: number;
