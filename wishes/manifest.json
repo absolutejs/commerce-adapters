@@ -4,7 +4,7 @@
     "name": "@absolutejs/commerce-wishes",
     "category": "commerce",
     "tagline": "Reconcile tokenized Wishes and NMI payments and refunds",
-    "description": "Tokenized Wishes/NMI payments, refunds and verified reconciliation for AbsoluteJS commerce",
+    "description": "Wishes/NMI payments, saved cards, refunds and verified reconciliation for AbsoluteJS commerce",
     "docsUrl": "https://github.com/absolutejs/commerce-adapters/tree/main/wishes"
   },
   "discovery": {

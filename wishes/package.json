@@ -1,7 +1,7 @@
 {
   "name": "@absolutejs/commerce-wishes",
-  "version": "0.2.0-beta.3",
-  "description": "Tokenized Wishes/NMI payments, refunds and verified reconciliation for AbsoluteJS commerce",
+  "version": "0.3.0-beta.0",
+  "description": "Wishes/NMI payments, saved cards, refunds and verified reconciliation for AbsoluteJS commerce",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
