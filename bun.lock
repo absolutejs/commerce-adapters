@@ -194,7 +194,7 @@
     },
     "wishes": {
       "name": "@absolutejs/commerce-wishes",
-      "version": "0.2.0-beta.3",
+      "version": "0.3.0-beta.0",
       "devDependencies": {
         "@absolutejs/commerce": "0.40.1-beta.86",
         "@types/bun": "^1.4.0",

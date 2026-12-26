@@ -6,6 +6,28 @@ import type {
 	CommerceFailureKind
 } from '@absolutejs/commerce';
 import { verifyWishesSaleReport, verifyWishesDeclineReport } from './query';
+import { createSavedCards } from './savedCards';
+import {
+	WishesTransactionError,
+	addressFields,
+	centsToAmount,
+	parseWishesTransactionResponse,
+	wishesFailureFor
+} from './transaction';
+
+export {
+	WishesTransactionError,
+	parseWishesTransactionResponse,
+	wishesFailureFor
+} from './transaction';
+export type { WishesTransaction } from './transaction';
+export type {
+	WishesCardAgreement,
+	WishesChargeSavedCardInput,
+	WishesSaveCardInput,
+	WishesSaveCardResult,
+	WishesSavedCard
+} from './savedCards';
 
 export const WISHES_COLLECT_URL = 'https://api.wishes.inc/token/Collect.js';
 export const WISHES_QUERY_URL = 'https://api.wishes.inc/api/query.php';
@@ -16,6 +38,8 @@ export type WishesConfig = {
 	publicKey: string;
 	transactionUrl?: string;
 	queryUrl?: string;
+	/** Where the browser loads Collect.js from, when it isn't Wishes' own. */
+	collectUrl?: string;
 	fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
@@ -32,109 +56,6 @@ export type WishesTokenizedSaleInput = {
 	shipping?: Partial<Address>;
 	totals: CheckoutTotals;
 };
-
-export type WishesTransaction = {
-	authorizationCode: string | null;
-	id: string;
-	orderId: string;
-	responseCode: string;
-	responseText: string;
-	succeeded: boolean;
-	raw: Record<string, string>;
-};
-
-const centsToAmount = (cents: number) => {
-	if (!Number.isSafeInteger(cents) || cents < 0)
-		throw new Error(
-			'Wishes amount must be a non-negative integer in cents'
-		);
-
-	return (cents / 100).toFixed(2);
-};
-
-export const parseWishesTransactionResponse = (
-	body: string
-): WishesTransaction => {
-	const values = Object.fromEntries(new URLSearchParams(body));
-	const id = values.transactionid ?? '';
-	const orderId = values.orderid ?? '';
-
-	return {
-		authorizationCode: values.authcode || null,
-		id,
-		orderId,
-		raw: values,
-		responseCode: values.response_code ?? '',
-		responseText: values.responsetext ?? '',
-		succeeded: values.response === '1' && Boolean(id)
-	};
-};
-
-const addressFields = (
-	prefix: '' | 'shipping_',
-	address?: Partial<Address>
-): Record<string, string> => {
-	if (!address) return {};
-	const name = address.name?.trim().split(/\s+/u) ?? [];
-
-	return Object.fromEntries(
-		Object.entries({
-			[`${prefix}firstname`]: name.shift(),
-			[`${prefix}lastname`]: name.join(' '),
-			[`${prefix}address1`]: address.street1,
-			[`${prefix}address2`]: address.street2,
-			[`${prefix}city`]: address.city,
-			[`${prefix}state`]: address.state,
-			[`${prefix}zip`]: address.zip,
-			[`${prefix}country`]: address.country,
-			[`${prefix}phone`]: address.phone
-		}).filter((entry): entry is [string, string] => Boolean(entry[1]))
-	);
-};
-
-const CREDENTIAL_WORDS =
-	/authentication failed|invalid (?:security|api|private) key|security key|unauthori[sz]ed/iu;
-
-/** What a Wishes failure means for `@absolutejs/commerce/health`, from the
- *  HTTP status and the gateway's own words. */
-export const wishesFailureFor = (facts: {
-	status?: number;
-	words?: string;
-	error?: unknown;
-}): CommerceFailureKind => {
-	if (facts.words && CREDENTIAL_WORDS.test(facts.words)) return 'credentials';
-	if (facts.status === undefined) {
-		const name = facts.error instanceof Error ? facts.error.name : '';
-		return name === 'TimeoutError' ? 'timeout' : 'down';
-	}
-	if (facts.status === 401 || facts.status === 403) return 'credentials';
-	if (facts.status === 429) return 'busy';
-	if (facts.status === 408 || facts.status === 504) return 'timeout';
-	if (facts.status >= 500) return 'down';
-	if (facts.status >= 400) return 'rejected';
-	return 'error';
-};
-
-/** Only a documented response=2 proves a decline; network/system errors remain unknown. */
-export class WishesTransactionError extends Error {
-	/** For `@absolutejs/commerce/health`: a decline is the gateway working. */
-	readonly commerceFailure: CommerceFailureKind | 'declined';
-	constructor(
-		public readonly outcome: 'declined' | 'unknown',
-		public readonly responseCode = '',
-		facts: { status?: number; words?: string; error?: unknown } = {},
-	) {
-		super(
-			outcome === 'declined'
-				? 'The card was declined. Use another payment method.'
-				: `The payment result is not confirmed. Reconcile before retrying.${facts.words ? ` (${facts.words})` : ''}`,
-			facts.error === undefined ? undefined : { cause: facts.error }
-		);
-		this.name = 'WishesTransactionError';
-		this.commerceFailure =
-			outcome === 'declined' ? 'declined' : wishesFailureFor(facts);
-	}
-}
 
 /** A payment report that couldn't be fetched, with why. */
 export class WishesReportError extends Error {
@@ -158,7 +79,8 @@ export const createWishesPayment = (config: WishesConfig) => {
 		throw new Error('Wishes public key is required');
 	const fetcher = config.fetch ?? globalThis.fetch;
 	const transactionUrl = config.transactionUrl ?? WISHES_TRANSACTION_URL;
-	const postTransaction = async (values: Record<string, string>) => {
+	/** `needsId`: changes to the vault are answered without a transaction id. */
+	const post = async (values: Record<string, string>, needsId: boolean) => {
 		const response = await fetcher(transactionUrl, {
 			body: new URLSearchParams({
 				security_key: config.privateKey,
@@ -173,7 +95,10 @@ export const createWishesPayment = (config: WishesConfig) => {
 		const transaction = parseWishesTransactionResponse(
 			await response.text().catch(() => '')
 		);
-		if (!response.ok || !transaction.succeeded)
+		const accepted = needsId
+			? transaction.succeeded
+			: transaction.raw.response === '1';
+		if (!response.ok || !accepted)
 			throw new WishesTransactionError(
 				response.ok && transaction.raw.response === '2' ? 'declined' : 'unknown',
 				transaction.responseCode,
@@ -184,6 +109,8 @@ export const createWishesPayment = (config: WishesConfig) => {
 
 		return transaction;
 	};
+	const postTransaction = (values: Record<string, string>) =>
+		post(values, true);
 
 	/** The gateway's transaction report for one order. Times out like the
 	 *  transaction calls, and a refused key or outage says so. */
@@ -218,21 +145,20 @@ export const createWishesPayment = (config: WishesConfig) => {
 	};
 
 	return {
+		...createSavedCards(postTransaction, (values) => post(values, false)),
 		collectScript: {
 			publicKey: config.publicKey,
-			src: WISHES_COLLECT_URL
+			src: config.collectUrl ?? WISHES_COLLECT_URL
 		},
 		/**
-		 * Charge a browser-generated single-use token. CBS never receives a card
+		 * Charge a browser-generated single-use token. The host never receives a card
 		 * number, expiration date, or CVV.
 		 */
 		createTokenizedCheckout: (input: WishesTokenizedSaleInput) => {
 			if (!input.paymentToken.trim())
 				throw new Error('Wishes payment token is required');
 			if ((input.currency ?? 'USD').toUpperCase() !== 'USD')
-				throw new Error(
-					'Wishes CBS checkout currently supports USD only'
-				);
+				throw new Error('Wishes checkout currently supports USD only');
 
 			return postTransaction({
 				...addressFields('', input.billing),
@@ -240,8 +166,9 @@ export const createWishesPayment = (config: WishesConfig) => {
 				amount: centsToAmount(input.amountCents),
 				currency: 'USD',
 				email: input.email ?? '',
-				order_description:
-					input.description ?? 'Corporate Brand Stores order',
+				...(input.description
+					? { order_description: input.description }
+					: {}),
 				orderid: input.idempotencyKey,
 				payment_token: input.paymentToken,
 				shipping: centsToAmount(input.totals.shippingCents),
