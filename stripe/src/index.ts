@@ -954,10 +954,19 @@ async function readStripeSubscription(
   } as const;
 }
 
+/** A refund as Stripe reports it, with the amount it actually returned. */
+export type StripeRefund = PaymentRefund & { amountCents: number };
+
 export const createStripePayment = (
   config: StripeConfig,
-): PaymentProvider &
-  ReturnType<typeof membershipControls> &
+): Omit<PaymentProvider, "refundBySession" | "retrieveRefund"> & {
+  refundBySession: (
+    sessionId: string,
+    idempotencyKey: string,
+    amountCents?: number,
+  ) => Promise<StripeRefund>;
+  retrieveRefund: (providerRefundId: string) => Promise<StripeRefund>;
+} & ReturnType<typeof membershipControls> &
   ReturnType<typeof renewalControls> & {
     inspectPlanChange: (
       request: PlanRequest,
@@ -1186,7 +1195,8 @@ export const createStripePayment = (
     };
   };
 
-  const normalizeRefund = (refund: Stripe.Refund): PaymentRefund => ({
+  const normalizeRefund = (refund: Stripe.Refund): StripeRefund => ({
+    amountCents: refund.amount,
     providerRefundId: refund.id,
     status:
       refund.status === "succeeded"
