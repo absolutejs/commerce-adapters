@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "Accepts @absolutejs/execution up to 0.18"
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.6.20-beta.11"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "Failures keep their status and say what they mean (commerceFailure); a 200 that isn't JSON is invalid instead of a made-up order; a failed taxonomy load is retried",
 					"symbols": [
 						"CustomCatRequestError",
