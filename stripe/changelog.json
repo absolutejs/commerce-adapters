@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Refunds report the amount Stripe returned, so a host can verify a partial refund",
+					"symbols": [
+						"createStripePayment"
+					]
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.25.1-beta.28"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "A failed line-item lookup is thrown instead of returning a paid session with no items (which recorded orders with nothing in them); Stripe retries the event",
 					"symbols": [
