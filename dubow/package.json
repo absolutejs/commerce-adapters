@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-dubow",
-  "version": "0.2.0-beta.4",
+  "version": "0.2.0-beta.5",
   "description": "Dubow design, catalog, pricing, and fulfillment integration for AbsoluteJS commerce",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,13 +15,18 @@
       "import": "./manifest.mjs",
       "default": "./manifest.mjs"
     },
-    "./manifest.json": "./manifest.json"
+    "./manifest.json": "./manifest.json",
+    "./diagnostics": {
+      "types": "./dist/diagnostics.d.ts",
+      "import": "./dist/diagnostics.js",
+      "default": "./dist/diagnostics.js"
+    }
   },
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "build": "bun build src/index.ts --outdir dist --target bun --external @absolutejs/commerce && tsc --noEmit false --emitDeclarationOnly --declaration --outDir dist",
-    "check:package": "bun run typecheck && bun run test && bun run build",
+    "build": "bun build src/index.ts --outdir dist --target bun --external @absolutejs/commerce && tsc --noEmit false --emitDeclarationOnly --declaration --outDir dist && bun build ./diagnostics.ts --outdir dist --target=bun --minify --metafile=dist/diagnostics.meta.json && bun ../diagnostics/notices.ts",
+    "check:package": "bun run typecheck && bun run test && bun run build && bun ../diagnostics/check.ts",
     "prepublishOnly": "bun run check:package"
   },
   "peerDependencies": {
@@ -48,6 +53,8 @@
     "directory": "dubow"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }
