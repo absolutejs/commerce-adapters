@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-machines",
-  "version": "0.3.0-beta.6",
+  "version": "0.3.0-beta.7",
   "description": "Machine registry (embroidery, DTG, DTF, sublimation, vinyl, laser, label, heat press), DST/EXP/PES/JEF stitch codecs, send-to-machine transports (folder, raw TCP 9100, IPP, PrintNode, shop bridge) and machine run telemetry (production reports, Zebra alerts, SNMP traps, RIP webhooks) for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -16,7 +16,8 @@
     "LICENSE",
     "README.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -60,7 +61,8 @@
       "import": "./dist/filmLayout.js",
       "default": "./dist/filmLayout.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "license": "Apache-2.0",
   "author": "Alex Kahn",
@@ -96,6 +98,8 @@
     "typescript": "5.9.3"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }

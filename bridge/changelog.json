@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline machines-bridge diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.2.0-beta.5"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "A job whose report failed is reported again instead of running a second time (a second print), in both socket and polling modes",
 					"symbols": [

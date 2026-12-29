@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-stores",
-  "version": "0.4.0-beta.5",
+  "version": "0.4.0-beta.6",
   "description": "Reusable store policies, themes, releases, earnings and exact-media previews for AbsoluteJS commerce",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,7 +15,8 @@
       "import": "./manifest.mjs",
       "default": "./manifest.mjs"
     },
-    "./manifest.json": "./manifest.json"
+    "./manifest.json": "./manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "dist",
@@ -23,7 +24,8 @@
     "LICENSE",
     "manifest.json",
     "manifest.mjs",
-    "manifest.d.mts"
+    "manifest.d.mts",
+    "diagnostics.mjs"
   ],
   "license": "Apache-2.0",
   "author": "Alex Kahn",
@@ -48,6 +50,8 @@
     "prepublishOnly": "bun run check:package"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }
