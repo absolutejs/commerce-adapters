@@ -1,0 +1,69 @@
+{
+  "name": "@absolutejs/commerce-micamp",
+  "version": "0.1.0-beta.1",
+  "description": "MiCamp hosted checkout, vault, scheduled payments and reconciliation",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./manifest": {
+      "types": "./manifest.d.mts",
+      "import": "./manifest.mjs",
+      "default": "./manifest.mjs"
+    },
+    "./manifest.json": "./manifest.json",
+    "./browser": {
+      "types": "./src/browser.ts",
+      "import": "./dist/browser.js"
+    },
+    "./sqlite": {
+      "types": "./src/sqlite.ts",
+      "import": "./dist/sqlite.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "manifest.json",
+    "manifest.mjs",
+    "manifest.d.mts",
+    "src",
+    "PLAN.md",
+    "scripts/sandbox.ts"
+  ],
+  "license": "Apache-2.0",
+  "author": "Alex Kahn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/absolutejs/commerce-adapters.git",
+    "directory": "micamp"
+  },
+  "peerDependencies": {
+    "@absolutejs/commerce": ">=0.40.1-beta.93 <0.41"
+  },
+  "devDependencies": {
+    "@absolutejs/commerce": "0.40.1-beta.93",
+    "@types/bun": "^1.4.0",
+    "typescript": "5.9.3",
+    "@electric-sql/pglite": "0.3.16"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts src/sqlite.ts --target node --external bun:sqlite --outdir dist && bun build src/browser.ts --target browser --outdir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check:package": "bun run typecheck && bun test && bun run build",
+    "sandbox": "bun run scripts/sandbox.ts"
+  },
+  "absolutejs": {
+    "manifestContract": 2
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  }
+}
