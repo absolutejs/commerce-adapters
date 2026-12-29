@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Ship offline commerce-resend diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.19.19-beta.9"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Replies can go to a different address than the sender (replyTo), for a sender that cannot receive mail",
 					"symbols": [
 						"ResendConfig",
