@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline commerce-square diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.1.0-beta.7"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "An answer that isn't JSON is an invalid error, never an empty success (a checkout or refund with no id); OAuth calls time out and keep Square's status",
 					"symbols": [
