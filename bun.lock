@@ -105,7 +105,7 @@
     },
     "micamp": {
       "name": "@absolutejs/commerce-micamp",
-      "version": "0.1.0-beta.0",
+      "version": "0.1.0-beta.1",
       "devDependencies": {
         "@absolutejs/commerce": "0.40.1-beta.93",
         "@electric-sql/pglite": "0.3.16",
@@ -141,7 +141,7 @@
     },
     "resend": {
       "name": "@absolutejs/commerce-resend",
-      "version": "0.19.19-beta.8",
+      "version": "0.19.19-beta.10",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "resend": "6.18.0",
@@ -160,7 +160,7 @@
     },
     "square": {
       "name": "@absolutejs/commerce-square",
-      "version": "0.1.0-beta.6",
+      "version": "0.1.0-beta.8",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -770,7 +770,7 @@
 
     "@absolutejs/commerce-machines/@types/bun": ["@types/bun@1.3.14", "", { "dependencies": { "bun-types": "1.3.14" } }, "sha512-h1hFqFVcvAvD9j9K7ZW7vd82aSA+rTdznZa+5bwvCwqSB1jmmfLcbIWhOLx1/+boy/xmjgCs/OMUL8hRJSmnPw=="],
 
-    "@absolutejs/commerce-micamp/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.93", "", {"dependencies": {"@absolutejs/handoff": "^0.1.2", "@absolutejs/manifest": "^0.10.0", "fflate": "0.8.3", "typebox": "^1.4.8"}, "peerDependencies": {"@absolutejs/health": ">=0.6.0 <0.8.0", "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.6 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0"}, "optionalPeers": ["@absolutejs/health", "@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"]}, "sha512-PLKCaaTxpUng8JUcG6B2yyEExV10cWcFYWHYht/MrvO2W2rQwM0I/1UL7QxYOBNdL5kOarG7KBnRwi7UV4KYCA=="],
+    "@absolutejs/commerce-micamp/@absolutejs/commerce": ["@absolutejs/commerce@0.40.1-beta.93", "", { "dependencies": { "@absolutejs/handoff": "^0.1.2", "@absolutejs/manifest": "^0.10.0", "fflate": "0.8.3", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0", "@react-three/drei": ">=10.7.7 <11", "@react-three/fiber": ">=9.6.1 <10", "drizzle-orm": ">=1.0.0-rc.6 <2", "react": ">=18 <20", "three": ">=0.185.0 <0.186.0" }, "optionalPeers": ["@absolutejs/health", "@react-three/drei", "@react-three/fiber", "drizzle-orm", "react", "three"] }, "sha512-PLKCaaTxpUng8JUcG6B2yyEExV10cWcFYWHYht/MrvO2W2rQwM0I/1UL7QxYOBNdL5kOarG7KBnRwi7UV4KYCA=="],
 
     "@absolutejs/commerce-micamp/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
