@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Publish a package-owned Doctor provider for offline adapter configuration and method checks."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.6.20-beta.12"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Accepts @absolutejs/execution up to 0.18"
 				}

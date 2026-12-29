@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-customcat",
-  "version": "0.6.20-beta.11",
+  "version": "0.6.20-beta.12",
   "description": "CustomCat print-on-demand fulfillment adapter for @absolutejs/commerce",
   "repository": {
     "type": "git",
@@ -30,18 +30,23 @@
       "import": "./dist/manifest.js",
       "default": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": {
+      "types": "./dist/diagnostics.d.ts",
+      "import": "./dist/diagnostics.js",
+      "default": "./dist/diagnostics.js"
+    }
   },
   "license": "Apache-2.0",
   "author": "Alex Kahn",
   "scripts": {
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/manifest.ts --root ./src --outdir dist --target bun --external @absolutejs/commerce --external '@absolutejs/commerce/*' --external @absolutejs/execution --external '@absolutejs/execution/*' --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/manifest.ts --root ./src --outdir dist --target bun --external @absolutejs/commerce --external '@absolutejs/commerce/*' --external @absolutejs/execution --external '@absolutejs/execution/*' --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit && bun build ./diagnostics.ts --outdir dist --target=bun --minify --metafile=dist/diagnostics.meta.json && bun ../diagnostics/notices.ts",
     "format": "prettier --write \"./**/*.{js,ts,json,md}\"",
     "release": "bun run check:package && npm publish --access public --tag beta",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "verify-package": "absolute-manifest verify-package",
-    "check:package": "bun run format && bun run typecheck && bun run test && bun run verify-package && bun run build && absolute-changelog check",
+    "check:package": "bun run format && bun run typecheck && bun run test && bun run verify-package && bun run build && absolute-changelog check && bun ../diagnostics/check.ts",
     "prepublishOnly": "bun run check:package"
   },
   "dependencies": {
@@ -62,6 +67,8 @@
     "typescript": "5.9.3"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }

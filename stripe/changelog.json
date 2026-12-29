@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Publish a package-owned Doctor provider for offline adapter configuration and method checks."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.25.1-beta.29"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Refunds report the amount Stripe returned, so a host can verify a partial refund",
 					"symbols": [
 						"createStripePayment"

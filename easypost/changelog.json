@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Publish a package-owned Doctor provider for offline adapter configuration and method checks."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.19.19-beta.8"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "A 402 reads as a used-up balance; a shipment where every carrier failed throws EasyPostRatesError with their reasons instead of returning no rates; buying the cheapest of no rates says why",
 					"symbols": [

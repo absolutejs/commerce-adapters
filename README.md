@@ -24,3 +24,16 @@ bun add @absolutejs/commerce @absolutejs/commerce-stripe @absolutejs/commerce-ea
 ```
 
 Stripe handles payment and checkout evidence, EasyPost handles rates and labels, Resend handles lifecycle email, and CustomCat handles print-on-demand fulfillment. Each adapter README documents credentials, supported operations, webhook handling, idempotency, and production readiness.
+
+### Offline Doctor checks
+
+CustomCat, Dubow, EasyPost, NMI and Stripe ship a contract 1 provider at
+`./diagnostics`. Run `bunx @absolutejs/doctor@latest --all` from a consuming
+project. Doctor 0.146.0 and later also retain host wiring checks through
+`absolutejs.doctorHostChecks`. These providers inspect literal configuration
+and method calls without loading the app or contacting gateways. Dynamic
+options can require runtime validation. Health checks remain separate.
+
+Each adapter owns its rules in `diagnostics.ts`. The workspace bundles
+the scanner into the optional subpath and includes its license notices.
+Run `bun run check:package` inside an adapter to exercise its built export.

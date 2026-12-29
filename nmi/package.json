@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-nmi",
-  "version": "0.1.0-beta.4",
+  "version": "0.1.0-beta.5",
   "description": "NMI v5 vaulted payments, transaction reports, invoices and webhook verification for white-label gateways",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,7 +15,12 @@
       "import": "./manifest.mjs",
       "default": "./manifest.mjs"
     },
-    "./manifest.json": "./manifest.json"
+    "./manifest.json": "./manifest.json",
+    "./diagnostics": {
+      "types": "./dist/diagnostics.d.ts",
+      "import": "./dist/diagnostics.js",
+      "default": "./dist/diagnostics.js"
+    }
   },
   "files": [
     "dist",
@@ -44,12 +49,14 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "absolute typecheck",
-    "build": "bun build src/index.ts --outdir dist --target node --external @xmldom/xmldom",
-    "check:package": "bun run typecheck && bun run test && bun run build",
+    "build": "bun build src/index.ts --outdir dist --target node --external @xmldom/xmldom && bun build ./diagnostics.ts --outdir dist --target=bun --minify --metafile=dist/diagnostics.meta.json && bun ../diagnostics/notices.ts",
+    "check:package": "bun run typecheck && bun run test && bun run build && bun ../diagnostics/check.ts",
     "prepublishOnly": "bun run check:package"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12"
