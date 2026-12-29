@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/commerce-programs",
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.2",
   "description": "Commerce kit and employer-funded store-credit contracts for AbsoluteJS storefronts",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,7 +15,8 @@
       "import": "./manifest.mjs",
       "default": "./manifest.mjs"
     },
-    "./manifest.json": "./manifest.json"
+    "./manifest.json": "./manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "scripts": {
     "test": "bun test",
@@ -34,7 +35,8 @@
     "LICENSE",
     "manifest.json",
     "manifest.mjs",
-    "manifest.d.mts"
+    "manifest.d.mts",
+    "diagnostics.mjs"
   ],
   "license": "Apache-2.0",
   "author": "Alex Kahn",
@@ -44,6 +46,8 @@
     "directory": "programs"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }

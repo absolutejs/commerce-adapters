@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline commerce-machines diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.3.0-beta.7"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "A successful send says how far it got (delivery: written, sent, queued or manual): raw TCP no longer reads as printed, a download no longer reads as delivered, and IPP says accepted",
 					"symbols": [
