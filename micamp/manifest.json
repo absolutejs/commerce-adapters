@@ -1,0 +1,36 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/commerce-micamp",
+    "category": "commerce",
+    "tagline": "Reconcile tokenized MiCamp payments and refunds",
+    "description": "MiCamp hosted checkout, vault, scheduled payments and reconciliation",
+    "docsUrl": "https://github.com/absolutejs/commerce-adapters/tree/main/micamp"
+  },
+  "discovery": {
+    "intents": [
+      "reconcile tokenized MiCamp payments and refunds"
+    ],
+    "keywords": [
+      "commerce",
+      "micamp"
+    ]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Import @absolutejs/commerce-micamp in application code."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "@absolutejs/commerce",
+        "range": ">=0.40.1-beta.93 <0.41"
+      }
+    ]
+  }
+}
