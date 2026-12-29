@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Review sender configuration, reply routing and best-effort message delivery with Doctor.",
+					"symbols": [
+						"createResendEmailProvider"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.19.19-beta.10"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Ship offline commerce-resend diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}
 			],
