@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Check Square OAuth, terminal checkout and online payment configurations with Doctor.",
+					"symbols": [
+						"createSquarePayments"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.1.0-beta.8"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Ship offline commerce-square diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}
 			],
